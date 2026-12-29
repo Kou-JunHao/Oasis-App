@@ -53,6 +53,8 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             deviceGroupMap = initialDeviceLocal.groupMap,
             deviceNotes = initialDeviceLocal.notes,
             pinnedDeviceIds = initialDeviceLocal.pinnedIds,
+            walletOrder = prefs.getString("wallet_order", "").orEmpty()
+                .split('\u001F').filter { it.isNotBlank() },
         ),
     )
     val state: StateFlow<OasisUiState> = _state.asStateFlow()
@@ -103,6 +105,10 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             loading = false
             val tokenAlive = session.token != null
             _state.update { current ->
+                val orderedWallets = orderWalletsForState(
+                    result.wallets ?: current.wallets,
+                    current.walletOrder,
+                )
                 current.copy(
                     loading = false,
                     refreshing = false,
@@ -111,9 +117,10 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     devices = result.devices ?: current.devices,
                     score = result.score ?: current.score,
                     orders = result.orders ?: current.orders,
-                    wallet = result.wallet ?: current.wallet,
-                    wallets = result.wallets ?: current.wallets,
+                    wallet = orderedWallets.firstOrNull() ?: result.wallet ?: current.wallet,
+                    wallets = orderedWallets,
                     error = if (silent) current.error else result.error,
+                    ordersTotal = result.ordersTotal ?: current.ordersTotal,
                 )
             }
         }
@@ -135,11 +142,83 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(orderFilterStatus = status) }
     }
 
+    private var loadedOrdersPage = 0
+
+    fun loadMoreOrders() {
+        val current = _state.value
+        if (current.ordersLoadingMore || current.orders.size >= current.ordersTotal) return
+        val nextPage = loadedOrdersPage + 1
+        _state.update { it.copy(ordersLoadingMore = true) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { api.fetchOrdersPage(nextPage, 20) } }
+            val pageData = result.getOrNull()
+            if (pageData != null) {
+                loadedOrdersPage = nextPage
+                _state.update { state ->
+                    val existingIds = state.orders.map { it.id }.toSet()
+                    state.copy(
+                        orders = state.orders + pageData.orders.filterNot { it.id in existingIds },
+                        ordersTotal = pageData.total,
+                        ordersLoadingMore = false,
+                    )
+                }
+            } else {
+                _state.update {
+                    it.copy(
+                        ordersLoadingMore = false,
+                        error = result.exceptionOrNull()?.message ?: "加载订单失败",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun orderWalletsForState(
+        wallets: List<OasisWallet>,
+        order: List<String>,
+    ): List<OasisWallet> {
+        if (wallets.isEmpty() || order.isEmpty()) return wallets
+        val rank = order.withIndex().associate { it.value to it.index }
+        val ordered = wallets.filter { it.id in rank }.sortedBy { rank[it.id] }
+        val rest = wallets.filterNot { it.id in rank }
+        return ordered + rest
+    }
+
+    fun moveWallet(walletId: String, direction: Int) {
+        val current = _state.value.wallets
+        if (current.size < 2) return
+        val ids = current.map { it.id }.toMutableList()
+        val index = ids.indexOf(walletId)
+        val target = index + direction
+        if (index < 0 || target !in ids.indices) return
+        val moved = ids.removeAt(index)
+        ids.add(target, moved)
+        saveWalletOrder(ids)
+    }
+
+    fun resetWalletOrder() {
+        prefs.edit().remove("wallet_order").apply()
+        val reset = _state.value.wallets.sortedByDescending { it.total }
+        _state.update {
+            it.copy(walletOrder = emptyList(), wallets = reset, wallet = reset.firstOrNull() ?: it.wallet)
+        }
+    }
+
+    private fun saveWalletOrder(ids: List<String>) {
+        prefs.edit().putString("wallet_order", ids.joinToString("\u001F")).apply()
+        val current = _state.value
+        val ordered = orderWalletsForState(current.wallets, ids)
+        _state.update {
+            it.copy(walletOrder = ids, wallets = ordered, wallet = ordered.firstOrNull() ?: it.wallet)
+        }
+    }
+
     private data class SnapshotResult(
         val user: OasisUser? = null,
         val devices: List<OasisDevice>? = null,
         val score: OasisScore? = null,
         val orders: List<OasisOrder>? = null,
+        val ordersTotal: Int? = null,
         val wallet: OasisWallet? = null,
         val wallets: List<OasisWallet>? = null,
         val error: String? = null,
@@ -157,9 +236,10 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         val score = runCatching { api.fetchScore() }
             .onFailure { errors += "积分：${it.message}" }
             .getOrNull()
-        val orders = runCatching { api.fetchOrders() }
+        val ordersPage = runCatching { api.fetchOrdersPage(0, 20) }
             .onFailure { errors += "订单：${it.message}" }
             .getOrNull()
+        if (ordersPage != null) loadedOrdersPage = 0
         val wallets = runCatching { api.fetchWallets() }
             .onFailure { errors += "钱包：${it.message}" }
             .getOrNull()
@@ -167,7 +247,8 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             user = user,
             devices = devices,
             score = score,
-            orders = orders,
+            orders = ordersPage?.orders,
+            ordersTotal = ordersPage?.total,
             wallet = wallets?.firstOrNull(),
             wallets = wallets,
             error = errors.takeIf { it.isNotEmpty() }?.joinToString("\n"),

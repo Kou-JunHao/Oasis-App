@@ -83,7 +83,6 @@ class OasisApi(private val tokenProvider: () -> String?) {
             .header("ApplicationType", "1,1")
             .header("VersionCode", "3.1.11")
             .header("User-Agent", "Android_ilife798_3.1.11")
-            .header("Accept-Encoding", "gzip")
             .header("Connection", "Keep-Alive")
             .header("Accept", "*/*")
         if (auth) {
@@ -390,10 +389,15 @@ class OasisApi(private val tokenProvider: () -> String?) {
         }
     }
 
-    fun fetchOrders(): List<OasisOrder> {
-        val root = get("api/v1/bill/lst-owner", mapOf("page" to "0", "size" to "20"))
-        val arr = root.arr("data") ?: return emptyList()
-        return arr.mapNotNull { el ->
+    fun fetchOrders(): List<OasisOrder> = fetchOrdersPage(0, 20).orders
+
+    fun fetchOrdersPage(page: Int, size: Int): OasisOrdersPage {
+        val root = get(
+            "api/v1/bill/lst-owner",
+            mapOf("page" to page.toString(), "size" to size.toString(), "hasCount" to "true"),
+        )
+        val arr = root.arr("data") ?: return OasisOrdersPage(emptyList(), 0)
+        val orders = arr.mapNotNull { el ->
             val o = el.obj() ?: return@mapNotNull null
             val id = o.str("id")
             val message = o.str("msg").ifBlank { o.str("message") }.ifBlank { "订单" }
@@ -405,6 +409,220 @@ class OasisApi(private val tokenProvider: () -> String?) {
                 status = o.int("status", 0),
             )
         }
+        val totalElement = root.get("size")
+        val total = when {
+            totalElement != null && totalElement.isJsonPrimitive -> {
+                runCatching { totalElement.asInt }.getOrNull()
+                    ?: runCatching { totalElement.asString.trim().toInt() }.getOrNull()
+                    ?: orders.size
+            }
+            else -> orders.size
+        }
+        return OasisOrdersPage(orders = orders, total = total)
+    }
+
+    fun fetchOrderDetail(orderId: String): OasisOrderDetail? {
+        val root = get("api/v1/bill/view-full", mapOf("id" to orderId))
+        val data = root.obj("data") ?: return null
+        val bill = data.obj("bill") ?: data
+        val owner = bill.obj("owner")
+        return OasisOrderDetail(
+            id = bill.str("id").ifBlank { orderId },
+            message = bill.str("msg").ifBlank { "订单" },
+            payment = bill.dbl("payment", 0.0),
+            ctime = bill.long("ctime", 0L),
+            status = bill.int("status", 0),
+            category = bill.int("cata", 0),
+            type = bill.int("type", 0),
+            ownerName = owner?.str("name").orEmpty(),
+            ownerPhone = owner?.str("pn").orEmpty(),
+        )
+    }
+
+    fun fetchWalletDetail(walletId: String): OasisWalletDetail? {
+        val data = get("api/v1/acc/wallet/detail", mapOf("id" to walletId)).obj("data") ?: return null
+        val ep = data.obj("ep")
+        return OasisWalletDetail(
+            id = data.str("id").ifBlank { walletId },
+            name = ep?.str("name").orEmpty().ifBlank { "水卡" },
+            total = data.dbl("total", 0.0),
+            onlineCash = data.dbl("olCash", 0.0),
+            onlineGift = data.dbl("olGift", 0.0),
+            offlineCash = data.dbl("ofCash", 0.0),
+            offlineGift = data.dbl("ofGift", 0.0),
+            updateTime = data.long("utime", 0L),
+        )
+    }
+
+    fun fetchRechargeProducts(endpointId: String): List<OasisRechargeProduct> {
+        val root = get(
+            "api/v1/prd/lst",
+            mapOf(
+                "eid" to endpointId,
+                "type" to "1",
+                "status" to "1",
+                "all" to "false",
+                "did" to "",
+                "page" to "0",
+                "size" to "100",
+                "hasCount" to "false",
+            ),
+        )
+        val arr = root.arr("data") ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val o = el.obj() ?: return@mapNotNull null
+            val id = o.str("id").trim()
+            if (id.isEmpty()) return@mapNotNull null
+            OasisRechargeProduct(
+                id = id,
+                name = o.str("name").ifBlank { "充值" },
+                price = o.dbl("curPrice", 0.0),
+                originPrice = o.get("ogiPrice")
+                    ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }
+                    ?.let { runCatching { it.asDouble }.getOrNull() },
+                description = o.str("desc").trim(),
+            )
+        }
+    }
+
+    fun fetchHelpLinks(): List<Pair<String, String>> {
+        val root = get("h5/data.json", auth = false)
+        val arr = root.arr("data") ?: return emptyList()
+        return arr.mapNotNull { el ->
+            val o = el.obj() ?: return@mapNotNull null
+            val title = o.str("title").trim()
+            val url = o.str("url").trim()
+            if (title.isEmpty() || url.isEmpty()) {
+                null
+            } else {
+                title to if (url.startsWith("http")) url else "https://i.ilife798.com$url"
+            }
+        }
+    }
+
+    fun createRechargeOrder(
+        endpointId: String,
+        ownerId: String,
+        productId: String,
+        count: Int = 1,
+        note: String = "钱包充值",
+    ): String {
+        val body = JsonObject().apply {
+            addProperty("cata", 1)
+            add("contact", JsonObject().apply { addProperty("id", ownerId) })
+            add("ep", JsonObject().apply { addProperty("id", endpointId) })
+            addProperty("note", note)
+            add("owner", JsonObject().apply { addProperty("id", ownerId) })
+            add(
+                "prds",
+                JsonArray().apply {
+                    add(
+                        JsonObject().apply {
+                            addProperty("id", productId)
+                            addProperty("count", count)
+                        },
+                    )
+                },
+            )
+        }
+        val root = postJson("api/v1/bill/save", auth = true, body = body)
+        val data = root.get("data")
+        val orderId = when {
+            data == null || data.isJsonNull -> ""
+            data.isJsonPrimitive -> runCatching { data.asString }.getOrDefault("")
+            data.isJsonObject -> data.asJsonObject.str("id").ifBlank { data.asJsonObject.str("billId") }
+            else -> ""
+        }.trim()
+        if (orderId.isEmpty()) throw OasisApiException("创建订单失败：未返回订单号")
+        return orderId
+    }
+
+    fun initiateAlipayPayment(orderId: String): String {
+        val root = get("api/v1/trans/prepay/21", mapOf("id" to orderId))
+        val data = root.get("data")
+        val payment = when {
+            data == null || data.isJsonNull -> ""
+            data.isJsonPrimitive -> runCatching { data.asString }.getOrDefault("")
+            data.isJsonObject -> data.asJsonObject.str("payment")
+                .ifBlank { data.asJsonObject.str("payInfo") }
+                .ifBlank { data.asJsonObject.str("orderStr") }
+            else -> ""
+        }.trim()
+        if (payment.isEmpty()) throw OasisApiException("发起支付失败：支付参数为空")
+        return payment
+    }
+
+    fun isOrderPaid(orderId: String): Boolean {
+        val root = get("api/v1/bill/view-full", mapOf("id" to orderId))
+        val data = root.obj("data")
+        val bill = data?.obj("bill") ?: data
+        return bill?.int("status", 0) == 3
+    }
+
+    fun exchangeScore(endpointId: String, score: Int): OasisScoreExchangeResult {
+        if (endpointId.isBlank()) {
+            return OasisScoreExchangeResult(false, false, "请选择兑换到的钱包")
+        }
+        if (score <= 0 || score % 100 != 0) {
+            return OasisScoreExchangeResult(false, false, "兑换积分必须是 100 的正整数倍")
+        }
+        val body = JsonObject().apply {
+            add("ep", JsonObject().apply { addProperty("id", endpointId) })
+            addProperty("score", score)
+            addProperty("type", 1)
+        }
+        val response = try {
+            postJson("api/v1/acc/score/score-use", auth = true, body = body)
+        } catch (error: OasisApiException) {
+            return OasisScoreExchangeResult(false, false, error.message ?: "兑换失败")
+        } catch (_: Exception) {
+            return OasisScoreExchangeResult(
+                success = false,
+                pending = true,
+                message = "兑换请求未完成，请先核对官方记录，勿重复兑换",
+            )
+        }
+        val billId = response.obj("data")?.str("sn")?.trim().orEmpty()
+        if (billId.isEmpty() || billId == "null") {
+            return OasisScoreExchangeResult(
+                success = false,
+                pending = true,
+                message = "兑换结果待确认，请先核对官方记录，勿重复兑换",
+            )
+        }
+        val completed = try {
+            exchangeCompletedOf(billId)
+        } catch (_: Exception) {
+            return OasisScoreExchangeResult(
+                success = false,
+                pending = true,
+                message = "兑换已提交但账单查询失败，请核对官方记录",
+                billId = billId,
+            )
+        }
+        return when (completed) {
+            true -> OasisScoreExchangeResult(true, false, "兑换已完成", billId)
+            false -> OasisScoreExchangeResult(
+                false,
+                true,
+                "兑换结果待确认，请先核对官方记录，勿重复兑换",
+                billId,
+            )
+            null -> OasisScoreExchangeResult(
+                false,
+                true,
+                "兑换账单不匹配，请核对官方记录后再操作",
+                billId,
+            )
+        }
+    }
+
+    /** true=匹配且已完成；false=匹配但未完成；null=缺失或账单号不匹配。 */
+    private fun exchangeCompletedOf(expectedBillId: String): Boolean? {
+        val root = get("api/v1/bill/view-full", mapOf("id" to expectedBillId))
+        val bill = root.obj("data")?.obj("bill") ?: return null
+        if (bill.str("id") != expectedBillId) return null
+        return bill.int("status", -1) == 3
     }
 
     private fun parseWallet(o: JsonObject, fallbackName: String = "水卡"): OasisWallet {

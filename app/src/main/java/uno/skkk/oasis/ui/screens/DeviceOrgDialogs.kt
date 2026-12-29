@@ -54,9 +54,11 @@ fun DeviceActionsDialog(
     device: OasisDevice,
     note: String,
     isPinned: Boolean,
+    isWidgetDefault: Boolean,
     onDismiss: () -> Unit,
     onEditNote: () -> Unit,
     onTogglePin: () -> Unit,
+    onToggleWidgetDefault: () -> Unit,
     onMoveGroup: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -76,6 +78,10 @@ fun DeviceActionsDialog(
             AdaptiveHorizontalDivider()
             DialogActionRow("编辑备注", onClick = onEditNote)
             DialogActionRow(if (isPinned) "取消置顶" else "置顶", onClick = onTogglePin)
+            DialogActionRow(
+                if (isWidgetDefault) "取消小部件默认设备" else "设为小部件默认设备",
+                onClick = onToggleWidgetDefault,
+            )
             DialogActionRow("移动到分组", onClick = onMoveGroup)
             AdaptiveHorizontalDivider()
             DialogActionRow("移除设备", color = adaptiveErrorColor(), onClick = onRemove)

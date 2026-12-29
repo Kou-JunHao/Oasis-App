@@ -1,7 +1,9 @@
 package uno.skkk.oasis.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,20 +15,25 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -35,7 +42,6 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
@@ -46,7 +52,12 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import uno.skkk.oasis.data.OasisApi
 import uno.skkk.oasis.data.OasisOrder
+import uno.skkk.oasis.data.OasisOrderDetail
+import uno.skkk.oasis.data.OasisSession
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
 
@@ -57,9 +68,12 @@ fun OrdersScreen(
     pageModifier: Modifier,
     onRefresh: () -> Unit,
     onFilterChange: (Int?) -> Unit,
+    onLoadMore: () -> Unit,
 ) {
     var showFilter by remember { mutableStateOf(false) }
+    var detailOrder by remember { mutableStateOf<OasisOrder?>(null) }
     val filter = state.orderFilterStatus
+    val palette = OasisThemeTokens.palette
     val orders = remember(state.orders, filter) {
         if (filter == null) state.orders else state.orders.filter { it.status == filter }
     }
@@ -67,38 +81,38 @@ fun OrdersScreen(
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
         modifier = pageModifier.fillMaxSize(),
-        verticalSpacing = 12.dp,
+        verticalSpacing = 10.dp,
     ) {
-        AdaptiveCardSurface(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AdaptiveText(
-                    text = when {
-                        state.loading && state.orders.isEmpty() -> "正在加载…"
-                        filter == null -> "共 ${state.orders.size} 条"
-                        else -> "${orders.size} / ${state.orders.size} 条"
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = adaptiveTitleStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptiveOnSurfaceColor(),
+            AdaptiveText(
+                text = when {
+                    state.loading && state.orders.isEmpty() -> "正在加载…"
+                    filter == null -> "共 ${state.orders.size} 条"
+                    else -> "${orders.size} / ${state.orders.size} 条"
+                },
+                modifier = Modifier.weight(1f),
+                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                color = adaptiveOnSurfaceColor(),
+            )
+            if (state.loading || state.refreshing) {
+                AdaptiveCircularProgressIndicator(modifier = Modifier.size(20.dp))
+                Spacer(Modifier.size(8.dp))
+            }
+            AdaptiveFilledIconButton(
+                onClick = { showFilter = true },
+                modifier = Modifier.size(40.dp),
+            ) {
+                AdaptiveIcon(
+                    imageVector = Icons.Rounded.FilterList,
+                    contentDescription = "筛选订单",
+                    modifier = Modifier.size(20.dp),
+                    tint = if (filter != null) palette.caution else adaptiveOnSurfaceColor(),
                 )
-                if (state.loading || state.refreshing) {
-                    AdaptiveCircularProgressIndicator(modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.size(8.dp))
-                }
-                AdaptiveFilledIconButton(
-                    onClick = { showFilter = true },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    AdaptiveIcon(
-                        imageVector = Icons.Rounded.FilterList,
-                        contentDescription = "筛选订单",
-                        modifier = Modifier.size(20.dp),
-                        tint = if (filter != null) adaptivePrimaryColor() else adaptiveOnSurfaceColor(),
-                    )
-                }
             }
         }
 
@@ -107,7 +121,7 @@ fun OrdersScreen(
         }
 
         if (state.loading && state.orders.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(20.dp),
             ) {
@@ -126,7 +140,7 @@ fun OrdersScreen(
         }
 
         if (!state.loading && state.orders.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(20.dp),
             ) {
@@ -139,7 +153,7 @@ fun OrdersScreen(
         }
 
         if (!state.loading && state.orders.isNotEmpty() && orders.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(20.dp),
             ) {
@@ -151,8 +165,29 @@ fun OrdersScreen(
             }
         }
 
-        orders.forEach { order ->
-            OrderCard(order)
+        if (orders.isNotEmpty()) {
+            OasisPanel(modifier = Modifier.fillMaxWidth()) {
+                orders.forEachIndexed { index, order ->
+                    OrderRow(order = order, onClick = { detailOrder = order })
+                    if (index < orders.lastIndex) {
+                        OasisRowDivider(startInset = 68)
+                    }
+                }
+            }
+        }
+
+        if (state.orders.isNotEmpty() && state.orders.size < state.ordersTotal) {
+            AdaptiveButton(
+                onClick = onLoadMore,
+                enabled = !state.ordersLoadingMore,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AdaptiveText(
+                    text = if (state.ordersLoadingMore) "加载中…" else "加载更多",
+                    style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                    color = LocalContentColor.current,
+                )
+            }
         }
     }
 
@@ -225,49 +260,70 @@ fun OrdersScreen(
             }
         }
     }
+
+    detailOrder?.let { order ->
+        OrderDetailDialog(order = order, onDismiss = { detailOrder = null })
+    }
 }
 
 @Composable
-private fun OrderCard(order: OasisOrder) {
-    AdaptiveCardSurface(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(14.dp),
+private fun OrderRow(
+    order: OasisOrder,
+    onClick: () -> Unit,
+) {
+    val palette = OasisThemeTokens.palette
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(palette.groupedInset),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                AdaptiveText(
-                    text = order.message.ifBlank { "订单" },
-                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptiveOnSurfaceColor(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-                AdaptiveText(
-                    text = formatDateTime(order.ctime),
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                )
-            }
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AdaptiveText(
-                    text = formatMoney(order.payment),
-                    style = adaptiveTitleStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptivePrimaryColor(),
-                    maxLines = 1,
-                )
-                AdaptiveLabelChip(
-                    label = orderStatusText(order.status),
-                    contentColor = orderStatusColor(order.status),
-                )
-            }
+            AdaptiveIcon(
+                imageVector = Icons.Rounded.ReceiptLong,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = adaptiveSecondaryTextColor(),
+            )
+        }
+        Spacer(Modifier.size(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            AdaptiveText(
+                text = order.message.ifBlank { "订单" },
+                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                color = adaptiveOnSurfaceColor(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            AdaptiveText(
+                text = formatDateTime(order.ctime),
+                style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                color = adaptiveSecondaryTextColor(),
+            )
+        }
+        Spacer(Modifier.size(8.dp))
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            AdaptiveText(
+                text = formatMoney(order.payment),
+                style = adaptiveTitleStyle(MaterialTheme.typography.titleMedium),
+                color = adaptiveOnSurfaceColor(),
+                maxLines = 1,
+            )
+            StatusChip(
+                label = orderStatusText(order.status),
+                color = orderStatusColor(order.status),
+            )
         }
     }
 }
@@ -288,4 +344,108 @@ private fun orderStatusColor(status: Int): Color = when (status) {
     3 -> OasisThemeTokens.palette.positive
     4 -> OasisThemeTokens.palette.critical
     else -> OasisThemeTokens.palette.neutral
+}
+
+@Composable
+private fun OrderDetailDialog(
+    order: OasisOrder,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val session = remember(context) { OasisSession(context.applicationContext) }
+    val api = remember(session) { OasisApi { session.token } }
+    var detail by remember(order.id) { mutableStateOf<OasisOrderDetail?>(null) }
+    var loading by remember(order.id) { mutableStateOf(true) }
+    var error by remember(order.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(order.id) {
+        val result = withContext(Dispatchers.IO) { runCatching { api.fetchOrderDetail(order.id) } }
+        detail = result.getOrNull()
+        loading = false
+        error = result.exceptionOrNull()?.message
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        AdaptiveCardSurface(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(20.dp),
+        ) {
+            val shown = detail
+            AdaptiveText(
+                text = order.message.ifBlank { "订单" },
+                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
+                color = adaptiveOnSurfaceColor(),
+            )
+            Spacer(Modifier.height(8.dp))
+            AdaptiveText(
+                text = formatMoney(shown?.payment ?: order.payment),
+                style = adaptiveTitleStyle(MaterialTheme.typography.headlineMedium),
+                color = adaptivePrimaryColor(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatusChip(
+                    label = orderStatusText(shown?.status ?: order.status),
+                    color = orderStatusColor(shown?.status ?: order.status),
+                )
+                AdaptiveText(
+                    text = formatDateTime(shown?.ctime ?: order.ctime),
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                    color = adaptiveSecondaryTextColor(),
+                )
+            }
+            if (loading) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AdaptiveCircularProgressIndicator(modifier = Modifier.size(18.dp))
+                    AdaptiveText(
+                        text = "正在加载…",
+                        style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                        color = adaptiveSecondaryTextColor(),
+                    )
+                }
+            }
+            val errorMessage = error
+            if (errorMessage != null) {
+                Spacer(Modifier.height(10.dp))
+                InfoBanner(message = errorMessage)
+            }
+            val orderId = shown?.id?.takeIf { it.isNotBlank() } ?: order.id
+            if (orderId.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                AdaptiveText(
+                    text = "单号 $orderId",
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                    color = adaptiveSecondaryTextColor(),
+                )
+            }
+            if (shown != null && shown.ownerName.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                AdaptiveText(
+                    text = listOf(shown.ownerName, shown.ownerPhone).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                    color = adaptiveSecondaryTextColor(),
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                AdaptiveButton(onClick = onDismiss, prominent = true) {
+                    AdaptiveText(
+                        text = "关闭",
+                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                        color = LocalContentColor.current,
+                    )
+                }
+            }
+        }
+    }
 }

@@ -50,6 +50,7 @@ public fun OasisTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     uiMode: UiMode = resolveOasisStyle(null),
     dynamicColor: Boolean = true,
+    seedColor: Color = Color(0xFF3482FF),
     content: @Composable () -> Unit,
 ) {
     val baseScheme = if (darkTheme) DarkMonochromeScheme else LightMonochromeScheme
@@ -75,7 +76,8 @@ public fun OasisTheme(
                 dynamicLightColorScheme(context).primary
             }
         } else {
-            baseScheme.primary
+            // 非 Monet 模式使用与 Miuix/水主题一致的蓝色种子，而不是黑白单色种子。
+            seedColor
         }
         rememberDynamicColorScheme(
             seedColor = seed,

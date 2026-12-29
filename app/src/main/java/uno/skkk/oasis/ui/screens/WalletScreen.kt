@@ -15,23 +15,35 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Redeem
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSurfaceTone
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveStatusHeroCard
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveTonalSurface
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
+import io.github.xiaotong6666.uihelper.adaptive.StatusHeroTone
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
@@ -39,8 +51,11 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
-import uno.skkk.oasis.data.ScoreMission
+import uno.skkk.oasis.data.OasisScore
 import uno.skkk.oasis.data.OasisUiState
+import uno.skkk.oasis.data.OasisWallet
+import uno.skkk.oasis.data.ScoreMission
+import uno.skkk.oasis.ui.theme.OasisThemeTokens
 import java.time.LocalDate
 
 @Composable
@@ -53,53 +68,67 @@ fun WalletScreen(
     onExecuteTask: (ScoreMission) -> Unit,
     onClearScoreMessage: () -> Unit,
     onOpenRecords: () -> Unit,
+    onOpenRecharge: (OasisWallet) -> Unit,
+    onMoveWallet: (String, Int) -> Unit,
+    onResetWalletOrder: () -> Unit,
 ) {
+    val palette = OasisThemeTokens.palette
+    val score = state.score
+    val signedToday = score?.let {
+        val weekday = LocalDate.now().dayOfWeek.value
+        (it.weekMask and (1 shl (weekday - 1))) != 0
+    } ?: false
+    val wallets = state.wallets.ifEmpty { listOfNotNull(state.wallet) }
+    var showExchange by remember { mutableStateOf(false) }
+    var detailWallet by remember { mutableStateOf<OasisWallet?>(null) }
+    var showWalletOrder by remember { mutableStateOf(false) }
+
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
         modifier = pageModifier.fillMaxSize(),
         verticalSpacing = 12.dp,
     ) {
         val user = state.user
-        AdaptiveCardSurface(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(adaptivePrimaryColor(), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .background(adaptivePrimaryColor(), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                AdaptiveText(
+                    text = user?.name?.trim()?.take(1)?.ifBlank { "O" } ?: "O",
+                    style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
+                    color = Color.White,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                AdaptiveText(
+                    text = user?.name?.takeIf { it.isNotBlank() } ?: "Oasis",
+                    style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
+                    color = adaptiveOnSurfaceColor(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val meta = listOfNotNull(
+                    user?.phone?.takeIf { it.isNotBlank() },
+                    user?.id?.takeIf { it.isNotBlank() }?.let { "UID $it" },
+                ).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Spacer(Modifier.height(1.dp))
                     AdaptiveText(
-                        text = user?.name?.trim()?.take(1)?.ifBlank { "O" } ?: "O",
-                        style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
-                        color = Color.White,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    AdaptiveText(
-                        text = user?.name?.takeIf { it.isNotBlank() } ?: "Oasis",
-                        style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
-                        color = adaptiveOnSurfaceColor(),
-                        maxLines = 1,
+                        text = meta,
+                        style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                        color = adaptiveSecondaryTextColor(),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(2.dp))
-                    val meta = listOfNotNull(
-                        user?.phone?.takeIf { it.isNotBlank() },
-                        user?.id?.takeIf { it.isNotBlank() }?.let { "UID $it" },
-                    ).joinToString(" · ")
-                    if (meta.isNotBlank()) {
-                        AdaptiveText(
-                            text = meta,
-                            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                            color = adaptiveSecondaryTextColor(),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
         }
@@ -108,127 +137,131 @@ fun WalletScreen(
             InfoBanner(message = state.error, onClick = onRefresh)
         }
 
-        AdaptiveCardSurface(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AdaptiveText(
-                    text = "积分",
-                    modifier = Modifier.weight(1f),
-                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptiveOnSurfaceColor(),
-                )
-                if (state.refreshing) {
-                    AdaptiveCircularProgressIndicator(modifier = Modifier.size(22.dp))
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            val score = state.score
-            if (score == null) {
-                AdaptiveText(
-                    text = if (state.loading) "正在加载…" else "暂无数据",
-                    style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                    color = adaptiveSecondaryTextColor(),
-                )
+        AdaptiveStatusHeroCard(
+            title = if (score != null) "${score.validScore} 积分" else "积分",
+            summary = if (score != null) {
+                "${score.moneyText} · 累计 ${score.totalScore}"
+            } else if (state.loading) {
+                "正在加载…"
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricTile(
-                        label = "可用",
-                        value = score.validScore.toString(),
-                        caption = score.moneyText,
-                        modifier = Modifier.weight(1f),
-                        emphasized = true,
+                "暂无数据"
+            },
+            icon = Icons.Rounded.Stars,
+            tone = if ((score?.validScore ?: 0) > 0) StatusHeroTone.Success else StatusHeroTone.Neutral,
+            accentColor = if ((score?.validScore ?: 0) > 0) palette.caution else palette.neutral,
+            glasmioIcon = Icons.Rounded.Star,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        OasisPanel(modifier = Modifier.fillMaxWidth()) {
+            val hasDaily = score?.dailyAdId?.isNotBlank() == true
+            OasisActionRow(
+                icon = Icons.Rounded.CheckCircle,
+                title = "每日签到",
+                subtitle = when {
+                    score == null -> if (state.loading) "正在加载…" else "暂不可用"
+                    hasDaily && signedToday -> "今日已签到"
+                    hasDaily -> "可得 +${score.dailyBaseScore} 积分"
+                    else -> "暂不可用"
+                },
+                iconTint = if (signedToday) palette.positive else palette.caution,
+                trailing = {
+                    AdaptiveButton(
+                        onClick = onSignIn,
+                        enabled = hasDaily && !signedToday && !state.scoreBusy,
+                        prominent = hasDaily && !signedToday,
+                        materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        AdaptiveText(
+                            text = when {
+                                state.scoreBusy -> "签到中"
+                                signedToday -> "已完成"
+                                else -> "签到"
+                            },
+                            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                            color = LocalContentColor.current,
+                        )
+                    }
+                },
+            )
+            OasisRowDivider(startInset = 64)
+            OasisActionRow(
+                icon = Icons.Rounded.Redeem,
+                title = "积分兑换",
+                subtitle = if (wallets.isEmpty() || (score?.validScore ?: 0) < 100) {
+                    "积分不足或无可兑换钱包"
+                } else {
+                    "兑换到水卡余额"
+                },
+                iconTint = palette.caution,
+                onClick = { showExchange = true },
+                trailing = {
+                    AdaptiveIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = adaptiveSecondaryTextColor(),
                     )
-                    MetricTile(
-                        label = "累计",
-                        value = score.totalScore.toString(),
-                        modifier = Modifier.weight(1f),
+                },
+            )
+            OasisRowDivider(startInset = 64)
+            OasisActionRow(
+                icon = Icons.Rounded.History,
+                title = "积分明细",
+                subtitle = "积分流水与用水估算",
+                iconTint = adaptivePrimaryColor(),
+                onClick = onOpenRecords,
+                trailing = {
+                    AdaptiveIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = adaptiveSecondaryTextColor(),
                     )
-                }
-                val weekday = LocalDate.now().dayOfWeek.value
-                val signedToday = (score.weekMask and (1 shl (weekday - 1))) != 0
-                Spacer(Modifier.height(10.dp))
-                AdaptiveButton(
-                    onClick = onSignIn,
-                    enabled = score.dailyAdId.isNotBlank() && !signedToday && !state.scoreBusy,
-                    modifier = Modifier.fillMaxWidth(),
-                    prominent = score.dailyAdId.isNotBlank() && !signedToday,
-                ) {
-                    AdaptiveText(
-                        text = when {
-                            state.scoreBusy -> "签到中"
-                            score.dailyAdId.isBlank() -> "签到不可用"
-                            signedToday -> "今日已签到"
-                            else -> "签到 +${score.dailyBaseScore}"
-                        },
-                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-                        color = LocalContentColor.current,
-                    )
-                }
-            }
+                },
+            )
         }
 
         if (state.scoreMessage != null) {
             InfoBanner(message = state.scoreMessage, onClick = onClearScoreMessage)
         }
 
-        val wallets = state.wallets.ifEmpty { listOfNotNull(state.wallet) }
         if (wallets.isNotEmpty()) {
-            SectionHeading("水卡")
-            wallets.forEachIndexed { index, wallet ->
-                AdaptiveCardSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionHeading("水卡", Modifier.weight(1f))
+                if (wallets.size > 1) {
                     AdaptiveText(
-                        text = wallet.name.ifBlank { if (index == 0) "主钱包" else "水卡 ${index + 1}" },
-                        style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                        color = adaptiveOnSurfaceColor(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = "排序",
+                        modifier = Modifier
+                            .clickable { showWalletOrder = true }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                        color = adaptivePrimaryColor(),
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MetricTile(
-                            label = "总余额",
-                            value = formatMoney(wallet.total),
-                            modifier = Modifier.weight(1f),
-                            emphasized = true,
-                        )
-                        MetricTile(
-                            label = "现金",
-                            value = formatMoney(wallet.cash),
-                            modifier = Modifier.weight(1f),
-                        )
-                        MetricTile(
-                            label = "赠送",
-                            value = formatMoney(wallet.gift),
-                            modifier = Modifier.weight(1f),
-                        )
+                }
+            }
+            OasisPanel(modifier = Modifier.fillMaxWidth()) {
+                wallets.forEachIndexed { index, wallet ->
+                    WalletRow(
+                        wallet = wallet,
+                        onOpenDetail = { detailWallet = wallet },
+                        onRecharge = { onOpenRecharge(wallet) },
+                    )
+                    if (index < wallets.lastIndex) {
+                        OasisRowDivider(startInset = 68)
                     }
                 }
             }
         }
 
         val missions = state.score?.missions.orEmpty()
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeading("任务", Modifier.weight(1f))
-            AdaptiveText(
-                text = "积分明细",
-                modifier = Modifier
-                    .clickable(onClick = onOpenRecords)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-                color = adaptivePrimaryColor(),
-            )
-        }
+        SectionHeading("任务")
         val activeScore = state.score
         if (activeScore == null || missions.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(16.dp),
             ) {
@@ -239,93 +272,181 @@ fun WalletScreen(
                 )
             }
         } else {
-            missions.forEach { mission ->
-                val remaining = activeScore.remaining(mission)
-                AdaptiveCardSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(14.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            AdaptiveText(
-                                text = mission.name.ifBlank { "任务" },
-                                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                                color = adaptiveOnSurfaceColor(),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            AdaptiveText(
-                                text = "剩余 $remaining / ${mission.limit} · +${mission.score}",
-                                style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                                color = adaptiveSecondaryTextColor(),
-                            )
-                        }
-                        if (mission.score > 0) {
-                            val needsOfficialVideo = mission.refId == "1705776998"
-                            AdaptiveButton(
-                                onClick = { onExecuteTask(mission) },
-                                enabled = remaining > 0 && !state.scoreBusy && !needsOfficialVideo,
-                            ) {
-                                AdaptiveText(
-                                    text = when {
-                                        remaining <= 0 -> "已完成"
-                                        needsOfficialVideo -> "需官方视频"
-                                        else -> "执行"
-                                    },
-                                    style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-                                    color = LocalContentColor.current,
-                                )
-                            }
-                        }
+            OasisPanel(modifier = Modifier.fillMaxWidth()) {
+                missions.forEachIndexed { index, mission ->
+                    TaskRow(
+                        mission = mission,
+                        remaining = activeScore.remaining(mission),
+                        scoreBusy = state.scoreBusy,
+                        onExecute = { onExecuteTask(mission) },
+                    )
+                    if (index < missions.lastIndex) {
+                        OasisRowDivider(startInset = 64)
                     }
                 }
             }
         }
     }
+
+    if (showExchange) {
+        ScoreExchangeDialog(
+            wallets = wallets,
+            availableScore = score?.validScore ?: 0,
+            initialWallet = wallets.firstOrNull(),
+            onDismiss = { showExchange = false },
+            onChanged = onRefresh,
+        )
+    }
+    detailWallet?.let { wallet ->
+        WalletDetailDialog(
+            wallet = wallet,
+            onDismiss = { detailWallet = null },
+            onRecharge = {
+                detailWallet = null
+                onOpenRecharge(wallet)
+            },
+        )
+    }
+    if (showWalletOrder) {
+        WalletOrderDialog(
+            wallets = wallets,
+            onMove = onMoveWallet,
+            onReset = onResetWalletOrder,
+            onDismiss = { showWalletOrder = false },
+        )
+    }
 }
 
 @Composable
-private fun MetricTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    caption: String = "",
-    emphasized: Boolean = false,
+private fun WalletRow(
+    wallet: OasisWallet,
+    onOpenDetail: () -> Unit,
+    onRecharge: () -> Unit,
 ) {
-    AdaptiveTonalSurface(
-        tone = if (emphasized) AdaptiveSurfaceTone.Highest else AdaptiveSurfaceTone.High,
-        modifier = modifier,
-        contentPadding = PaddingValues(12.dp),
+    val palette = OasisThemeTokens.palette
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = "钱包明细", onClick = onOpenDetail)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(palette.groupedInset),
+            contentAlignment = Alignment.Center,
+        ) {
+            AdaptiveIcon(
+                imageVector = Icons.Rounded.AccountBalanceWallet,
+                contentDescription = null,
+                modifier = Modifier.size(21.dp),
+                tint = adaptivePrimaryColor(),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
             AdaptiveText(
-                text = label,
-                style = adaptiveFootnoteStyle(MaterialTheme.typography.labelMedium),
+                text = wallet.name.ifBlank { "水卡" },
+                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                color = adaptiveOnSurfaceColor(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            AdaptiveText(
+                text = "现金 ${formatMoney(wallet.cash)} · 赠送 ${formatMoney(wallet.gift)}",
+                style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                 color = adaptiveSecondaryTextColor(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(4.dp))
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
             AdaptiveText(
-                text = value,
+                text = formatMoney(wallet.total),
                 style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
-                color = if (emphasized) adaptivePrimaryColor() else adaptiveOnSurfaceColor(),
+                color = if (wallet.total > 0.0) palette.positive else adaptiveOnSurfaceColor(),
                 maxLines = 1,
+            )
+            AdaptiveText(
+                text = "充值",
+                modifier = Modifier
+                    .clickable(onClick = onRecharge)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                color = adaptivePrimaryColor(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TaskRow(
+    mission: ScoreMission,
+    remaining: Int,
+    scoreBusy: Boolean,
+    onExecute: () -> Unit,
+) {
+    val palette = OasisThemeTokens.palette
+    val needsOfficialVideo = mission.refId == "1705776998"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(palette.groupedInset),
+            contentAlignment = Alignment.Center,
+        ) {
+            AdaptiveIcon(
+                imageVector = Icons.Rounded.Stars,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+                tint = if (remaining > 0 && mission.score > 0) palette.caution else palette.neutral,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            AdaptiveText(
+                text = mission.name.ifBlank { "任务" },
+                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                color = adaptiveOnSurfaceColor(),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (caption.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(2.dp))
+            AdaptiveText(
+                text = "剩余 $remaining / ${mission.limit} · +${mission.score}",
+                style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                color = adaptiveSecondaryTextColor(),
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        when {
+            mission.score <= 0 -> AdaptiveText(
+                text = "+0",
+                style = adaptiveFootnoteStyle(MaterialTheme.typography.labelMedium),
+                color = palette.neutral,
+            )
+            remaining <= 0 -> AdaptiveLabelChip(label = "已完成", contentColor = palette.neutral)
+            needsOfficialVideo -> AdaptiveLabelChip(label = "需官方视频", contentColor = palette.neutral)
+            else -> AdaptiveButton(
+                onClick = onExecute,
+                enabled = !scoreBusy,
+                prominent = true,
+                materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
                 AdaptiveText(
-                    text = caption,
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.labelSmall),
-                    color = adaptiveSecondaryTextColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = "执行",
+                    style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                    color = LocalContentColor.current,
                 )
             }
         }

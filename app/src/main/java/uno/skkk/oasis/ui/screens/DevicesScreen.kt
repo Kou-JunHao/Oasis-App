@@ -1,7 +1,14 @@
 package uno.skkk.oasis.ui.screens
 
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,24 +16,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -35,20 +45,26 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSingleChoiceButtonGroup
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSingleChoicePresentation
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveStatusHeroCard
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.AppTextField
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
+import io.github.xiaotong6666.uihelper.adaptive.StatusHeroTone
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
+import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
+import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
 import uno.skkk.oasis.data.OasisDevice
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.visibleDevices
+import uno.skkk.oasis.ui.theme.OasisThemeTokens
+import uno.skkk.oasis.widget.WidgetIntegration
 
 @Composable
 fun DevicesScreen(
@@ -60,6 +76,8 @@ fun DevicesScreen(
     onStop: (OasisDevice) -> Unit,
     onOpenDevice: (OasisDevice) -> Unit,
     onAddDevice: (String) -> Unit,
+    onOpenScanner: () -> Unit,
+    openAddDialogSignal: Int = 0,
     onSearchQueryChange: (String) -> Unit,
     onSelectGroup: (String) -> Unit,
     onCreateGroup: (String) -> Boolean,
@@ -71,6 +89,10 @@ fun DevicesScreen(
     onAssignGroup: (OasisDevice, String) -> Unit,
     onRemoveDevice: (OasisDevice) -> Unit,
 ) {
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     var showAddDialog by remember { mutableStateOf(false) }
     var draftId by remember { mutableStateOf("") }
     var showGroupManager by remember { mutableStateOf(false) }
@@ -78,6 +100,13 @@ fun DevicesScreen(
     var noteDevice by remember { mutableStateOf<OasisDevice?>(null) }
     var moveDevice by remember { mutableStateOf<OasisDevice?>(null) }
     var removeDevice by remember { mutableStateOf<OasisDevice?>(null) }
+
+    LaunchedEffect(openAddDialogSignal) {
+        if (openAddDialogSignal > 0) {
+            draftId = ""
+            showAddDialog = true
+        }
+    }
 
     val visible = remember(
         state.devices,
@@ -93,78 +122,58 @@ fun DevicesScreen(
     val groupIds = remember(state.deviceGroups) { listOf("all") + state.deviceGroups.map { it.id } }
     val groupLabels = remember(state.deviceGroups) { listOf("全部") + state.deviceGroups.map { it.name } }
     val selectedGroupIndex = groupIds.indexOf(state.activeGroupId).coerceAtLeast(0)
+    val palette = OasisThemeTokens.palette
+    val onlineCount = state.devices.count { it.online == true }
+    val runningCount = state.devices.count { it.running == true }
 
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
         modifier = pageModifier.fillMaxSize(),
         verticalSpacing = 12.dp,
     ) {
-        AdaptiveCardSurface(
+        AdaptiveStatusHeroCard(
+            title = if (state.loading && state.devices.isEmpty()) "正在加载…" else "$onlineCount 台在线",
+            summary = "共 ${state.devices.size} 台 · 运行中 $runningCount",
+            icon = Icons.Rounded.WaterDrop,
+            tone = if (onlineCount > 0) StatusHeroTone.Success else StatusHeroTone.Neutral,
+            accentColor = if (onlineCount > 0) palette.positive else palette.neutral,
+            glasmioIcon = Icons.Rounded.WaterDrop,
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val online = visible.count { it.online == true }
-                val running = visible.count { it.running == true }
-                AdaptiveText(
-                    text = if (state.loading && state.devices.isEmpty()) {
-                        "正在加载…"
-                    } else {
-                        "${visible.size} 台 · 在线 $online · 运行中 $running"
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptiveOnSurfaceColor(),
-                )
-                if (state.loading || state.refreshing) {
-                    AdaptiveCircularProgressIndicator(modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(8.dp))
-                }
-                AdaptiveFilledIconButton(
-                    onClick = {
-                        onClearGroupMessage()
-                        showGroupManager = true
-                    },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    AdaptiveIcon(
-                        imageVector = Icons.Rounded.Folder,
-                        contentDescription = "分组管理",
-                        modifier = Modifier.size(20.dp),
-                        tint = adaptiveOnSurfaceColor(),
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-                AdaptiveFilledIconButton(
-                    onClick = {
-                        draftId = ""
-                        showAddDialog = true
-                    },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    AdaptiveIcon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "添加设备",
-                        modifier = Modifier.size(20.dp),
-                        tint = adaptiveOnSurfaceColor(),
-                    )
-                }
-            }
-        }
+        )
 
-        AppTextField(
+        CompactSearchField(
             value = state.deviceSearchQuery,
             onValueChange = onSearchQueryChange,
-            label = "搜索",
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
+            placeholder = "搜索设备",
         )
 
-        AdaptiveSingleChoiceButtonGroup(
-            labels = groupLabels,
-            selectedIndex = selectedGroupIndex,
-            onSelectedIndexChange = { index -> groupIds.getOrNull(index)?.let(onSelectGroup) },
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AdaptiveSingleChoiceButtonGroup(
+                labels = groupLabels,
+                selectedIndex = selectedGroupIndex,
+                onSelectedIndexChange = { index -> groupIds.getOrNull(index)?.let(onSelectGroup) },
+                presentation = AdaptiveSingleChoicePresentation.Tabs,
+                modifier = Modifier.weight(1f),
+            )
+            AdaptiveFilledIconButton(
+                onClick = {
+                    onClearGroupMessage()
+                    showGroupManager = true
+                },
+                modifier = Modifier.size(40.dp),
+            ) {
+                AdaptiveIcon(
+                    imageVector = Icons.Rounded.Folder,
+                    contentDescription = "分组管理",
+                    modifier = Modifier.size(20.dp),
+                    tint = adaptiveOnSurfaceColor(),
+                )
+            }
+        }
 
         if (state.error != null) {
             InfoBanner(message = state.error, onClick = onRefresh)
@@ -174,7 +183,7 @@ fun DevicesScreen(
         }
 
         if (state.loading && state.devices.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(20.dp),
             ) {
@@ -193,7 +202,7 @@ fun DevicesScreen(
         }
 
         if (!state.loading && state.devices.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(20.dp),
             ) {
@@ -206,7 +215,7 @@ fun DevicesScreen(
         }
 
         if (!state.loading && state.devices.isNotEmpty() && visible.isEmpty()) {
-            AdaptiveCardSurface(
+            OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
                 contentPadding = PaddingValues(20.dp),
             ) {
@@ -218,18 +227,25 @@ fun DevicesScreen(
             }
         }
 
-        visible.forEach { device ->
-            DeviceCard(
-                device = device,
-                note = state.deviceNotes[device.id].orEmpty(),
-                isPinned = device.id in state.pinnedDeviceIds,
-                isBusy = state.busyDeviceId == device.id,
-                busyAny = state.busyDeviceId != null,
-                onStart = { onStart(device) },
-                onStop = { onStop(device) },
-                onOpen = { onOpenDevice(device) },
-                onMore = { actionDevice = device },
-            )
+        if (visible.isNotEmpty()) {
+            OasisPanel(modifier = Modifier.fillMaxWidth()) {
+                visible.forEachIndexed { index, device ->
+                    DeviceRow(
+                        device = device,
+                        note = state.deviceNotes[device.id].orEmpty(),
+                        isPinned = device.id in state.pinnedDeviceIds,
+                        isBusy = state.busyDeviceId == device.id,
+                        busyAny = state.busyDeviceId != null,
+                        onStart = { onStart(device) },
+                        onStop = { onStop(device) },
+                        onOpen = { onOpenDevice(device) },
+                        onMore = { actionDevice = device },
+                    )
+                    if (index < visible.lastIndex) {
+                        OasisRowDivider(startInset = 68)
+                    }
+                }
+            }
         }
     }
 
@@ -289,10 +305,12 @@ fun DevicesScreen(
     }
 
     actionDevice?.let { device ->
+        val isWidgetDefault = WidgetIntegration.isDefaultDevice(context, device.id)
         DeviceActionsDialog(
             device = device,
             note = state.deviceNotes[device.id].orEmpty(),
             isPinned = device.id in state.pinnedDeviceIds,
+            isWidgetDefault = isWidgetDefault,
             onDismiss = { actionDevice = null },
             onEditNote = {
                 actionDevice = null
@@ -301,6 +319,25 @@ fun DevicesScreen(
             onTogglePin = {
                 actionDevice = null
                 onTogglePin(device)
+            },
+            onToggleWidgetDefault = {
+                actionDevice = null
+                val nowDefault = WidgetIntegration.toggleDefaultDevice(context, device, state.deviceNotes)
+                val displayName = WidgetIntegration.displayName(device, state.deviceNotes)
+                Toast.makeText(
+                    context,
+                    if (nowDefault) {
+                        "已将「$displayName」设为默认设备"
+                    } else {
+                        "已取消默认设备"
+                    },
+                    Toast.LENGTH_SHORT,
+                ).show()
+                if (nowDefault && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !WidgetIntegration.notificationsPermitted(context)
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             },
             onMoveGroup = {
                 actionDevice = null
@@ -367,7 +404,7 @@ fun DevicesScreen(
 }
 
 @Composable
-private fun DeviceCard(
+private fun DeviceRow(
     device: OasisDevice,
     note: String,
     isPinned: Boolean,
@@ -380,6 +417,7 @@ private fun DeviceCard(
 ) {
     val running = device.running
     val online = device.online
+    val palette = OasisThemeTokens.palette
     val statusText = when {
         running == true && online == true -> "运行中"
         running == true -> "运行中 · 离线"
@@ -390,9 +428,9 @@ private fun DeviceCard(
         else -> "状态未知"
     }
     val statusColor = when {
-        running == true -> adaptivePrimaryColor()
+        running == true -> palette.positive
         online == true -> adaptiveOnSurfaceColor()
-        else -> adaptiveSecondaryTextColor()
+        else -> palette.neutral
     }
     val knownStatus = running != null && online != null
     val endpoint = device.endpointName.ifBlank { device.endpointId }.ifBlank { "未绑定端点" }
@@ -402,95 +440,98 @@ private fun DeviceCard(
         device.address,
     ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
 
-    AdaptiveCardSurface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "查看设备详情", onClick = onOpen),
-        contentPadding = PaddingValues(16.dp),
+            .clickable(onClickLabel = "查看设备详情", onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (isPinned) {
-                        AdaptiveIcon(
-                            imageVector = Icons.Rounded.PushPin,
-                            contentDescription = "已置顶",
-                            modifier = Modifier.size(16.dp),
-                            tint = adaptivePrimaryColor(),
-                        )
-                    }
-                    AdaptiveText(
-                        text = note.ifBlank { device.name.ifBlank { "未命名设备" } },
-                        style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                        color = adaptiveOnSurfaceColor(),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (meta.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    AdaptiveText(
-                        text = meta,
-                        style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                        color = adaptiveSecondaryTextColor(),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                AdaptiveLabelChip(
-                    label = statusText,
-                    contentColor = statusColor,
-                )
-                AdaptiveFilledIconButton(
-                    onClick = onMore,
-                    modifier = Modifier.size(34.dp),
-                ) {
-                    AdaptiveIcon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "设备操作",
-                        modifier = Modifier.size(18.dp),
-                        tint = adaptiveSecondaryTextColor(),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-        AdaptiveButton(
-            onClick = { if (running == true) onStop() else onStart() },
-            enabled = knownStatus && !busyAny,
-            prominent = running != true,
-            modifier = Modifier.fillMaxWidth(),
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(palette.groupedInset),
+            contentAlignment = Alignment.Center,
         ) {
             AdaptiveIcon(
-                imageVector = if (running == true) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                imageVector = Icons.Rounded.WaterDrop,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = LocalContentColor.current,
+                modifier = Modifier.size(21.dp),
+                tint = if (online == true || running == true) palette.positive else palette.neutral,
             )
-            Spacer(Modifier.width(8.dp))
-            AdaptiveText(
-                text = when {
-                    isBusy -> "处理中…"
-                    !knownStatus -> "状态未知"
-                    running == true -> "停止设备"
-                    else -> "启动设备"
-                },
-                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-                color = LocalContentColor.current,
-            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (isPinned) {
+                    AdaptiveIcon(
+                        imageVector = Icons.Rounded.PushPin,
+                        contentDescription = "已置顶",
+                        modifier = Modifier.size(14.dp),
+                        tint = adaptivePrimaryColor(),
+                    )
+                }
+                AdaptiveText(
+                    text = note.ifBlank { device.name.ifBlank { "未命名设备" } },
+                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                    color = adaptiveOnSurfaceColor(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                AdaptiveText(
+                    text = meta,
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                    color = adaptiveSecondaryTextColor(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            StatusChip(label = statusText, color = statusColor)
+        }
+        Spacer(Modifier.width(8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            AdaptiveButton(
+                onClick = { if (running == true) onStop() else onStart() },
+                enabled = knownStatus && !busyAny,
+                prominent = running != true,
+                materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            ) {
+                AdaptiveText(
+                    text = when {
+                        isBusy -> "处理中"
+                        !knownStatus -> "状态未知"
+                        running == true -> "停止"
+                        else -> "启动"
+                    },
+                    style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                    color = LocalContentColor.current,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = "设备操作", onClick = onMore),
+                contentAlignment = Alignment.Center,
+            ) {
+                AdaptiveIcon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "设备操作",
+                    modifier = Modifier.size(18.dp),
+                    tint = adaptiveSecondaryTextColor(),
+                )
+            }
         }
     }
 }

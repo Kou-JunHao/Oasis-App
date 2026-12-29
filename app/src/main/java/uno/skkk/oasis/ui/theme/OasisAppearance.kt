@@ -13,6 +13,7 @@ data class OasisAppearance(
     val dynamicColor: Boolean = true,
     val fluentCoolMica: Boolean = false,
     val miuixStyle: OasisMiuixStyle = OasisMiuixStyle.Os4,
+    val seedColor: Long = 0xFF3482FF,
 )
 
 class OasisAppearanceStore(context: Context) {
@@ -39,6 +40,7 @@ class OasisAppearanceStore(context: Context) {
             dynamicColor = prefs.getBoolean("dynamic_color", true),
             fluentCoolMica = prefs.getBoolean("fluent_cool_mica", false),
             miuixStyle = miuixStyle,
+            seedColor = prefs.getLong("seed_color", 0xFF3482FF),
         )
     }
 
@@ -65,5 +67,10 @@ class OasisAppearanceStore(context: Context) {
     fun setMiuixStyle(style: OasisMiuixStyle) {
         prefs.edit().putString("miuix_style", style.value).apply()
         _state.value = _state.value.copy(miuixStyle = style)
+    }
+
+    fun setSeedColor(color: Long) {
+        prefs.edit().putLong("seed_color", color).apply()
+        _state.value = _state.value.copy(seedColor = color)
     }
 }

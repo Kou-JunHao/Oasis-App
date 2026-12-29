@@ -109,6 +109,49 @@ data class OasisWallet(
     val gift: Double = 0.0,
 )
 
+data class OasisRechargeProduct(
+    val id: String,
+    val name: String,
+    val price: Double = 0.0,
+    val originPrice: Double? = null,
+    val description: String = "",
+)
+
+data class OasisOrdersPage(
+    val orders: List<OasisOrder>,
+    val total: Int,
+)
+
+data class OasisOrderDetail(
+    val id: String = "",
+    val message: String = "",
+    val payment: Double = 0.0,
+    val ctime: Long = 0L,
+    val status: Int = 0,
+    val category: Int = 0,
+    val type: Int = 0,
+    val ownerName: String = "",
+    val ownerPhone: String = "",
+)
+
+data class OasisWalletDetail(
+    val id: String = "",
+    val name: String = "",
+    val total: Double = 0.0,
+    val onlineCash: Double = 0.0,
+    val onlineGift: Double = 0.0,
+    val offlineCash: Double = 0.0,
+    val offlineGift: Double = 0.0,
+    val updateTime: Long = 0L,
+)
+
+data class OasisScoreExchangeResult(
+    val success: Boolean,
+    val pending: Boolean,
+    val message: String,
+    val billId: String? = null,
+)
+
 data class OasisUiState(
     val tokenPresent: Boolean = false,
     val loading: Boolean = false,
@@ -142,6 +185,9 @@ data class OasisUiState(
     val deviceSearchQuery: String = "",
     val groupMessage: String? = null,
     val orderFilterStatus: Int? = null,
+    val ordersTotal: Int = 0,
+    val ordersLoadingMore: Boolean = false,
+    val walletOrder: List<String> = emptyList(),
 )
 
 data class OasisLoginState(

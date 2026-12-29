@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -56,12 +57,15 @@ fun SettingsScreen(
     onOpenAgreement: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenDisclaimer: () -> Unit,
+    onOpenHelp: () -> Unit,
     autoCheckUpdate: Boolean,
     updateChecking: Boolean,
     updateMessage: String?,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onCheckUpdate: () -> Unit,
     onClearUpdateMessage: () -> Unit,
+    seedColor: Long,
+    onSeedColorChange: (Long) -> Unit,
 ) {
     val styles = remember { availableOasisStyles() }
     val styleLabels = remember(styles) { styles.map { it.oasisStyleLabel } }
@@ -112,6 +116,13 @@ fun SettingsScreen(
         }
 
         SettingsSection(title = "外观") {
+            val seedPresets = listOf(
+                "蓝" to 0xFF3482FF,
+                "绿" to 0xFF2E9E5B,
+                "橙" to 0xFFF57C00,
+                "紫" to 0xFF7C4DFF,
+                "红" to 0xFFE5484D,
+            )
             NativeSettingsSegmentedGroup {
                 item(key = "theme_mode") {
                     NativeSettingsDropdownItem(
@@ -130,6 +141,21 @@ fun SettingsScreen(
                         description = "",
                         icon = Icons.Rounded.ColorLens,
                         onCheckedChange = onDynamicColorChange,
+                    )
+                }
+                item(
+                    key = "seed_color",
+                    visible = appearance.style == UiMode.Material && !appearance.dynamicColor,
+                ) {
+                    NativeSettingsDropdownItem(
+                        title = "主题色",
+                        description = "",
+                        items = seedPresets.map { it.first },
+                        selectedIndex = seedPresets.indexOfFirst { it.second == seedColor }.coerceAtLeast(0),
+                        icon = Icons.Rounded.Palette,
+                        onItemSelected = { index ->
+                            seedPresets.getOrNull(index)?.let { onSeedColorChange(it.second) }
+                        },
                     )
                 }
             }
@@ -200,6 +226,14 @@ fun SettingsScreen(
 
         SettingsSection(title = "支持") {
             NativeSettingsSegmentedGroup {
+                item(key = "help") {
+                    NativeSettingsNavigationItem(
+                        title = "帮助",
+                        description = "",
+                        icon = Icons.Rounded.HelpOutline,
+                        onClick = onOpenHelp,
+                    )
+                }
                 item(key = "privacy") {
                     NativeSettingsNavigationItem(
                         title = "隐私协议",
