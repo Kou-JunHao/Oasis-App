@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,12 +37,12 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveHorizontalDivider
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveStatusHeroCard
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
+import io.github.xiaotong6666.uihelper.adaptive.StatusHeroTone
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveErrorColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
@@ -97,6 +98,7 @@ fun DeviceDetailScreen(
 
     val online = runtime?.online ?: device.online
     val running = runtime?.gene?.running ?: device.running
+    val palette = OasisThemeTokens.palette
     val endpoint = device.endpointName.ifBlank { device.endpointId }
     val meta = listOf(endpoint, device.address)
         .filter { it.isNotBlank() }
@@ -106,7 +108,7 @@ fun DeviceDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(OasisThemeTokens.palette.groupedBackground)
+            .background(palette.groupedBackground)
             .statusBarsPadding(),
     ) {
         Row(
@@ -175,102 +177,64 @@ fun DeviceDetailScreen(
                 InfoBanner(message = errorMessage, onClick = { refreshTick++ })
             }
 
-            AdaptiveCardSurface(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AdaptiveLabelChip(
-                        label = when (online) {
-                            true -> "在线"
-                            false -> "离线"
-                            null -> "状态未知"
-                        },
-                        contentColor = if (online == true) adaptivePrimaryColor() else adaptiveSecondaryTextColor(),
-                    )
-                    AdaptiveLabelChip(
-                        label = when (running) {
-                            true -> "运行中"
-                            false -> "已停止"
-                            null -> "状态未知"
-                        },
-                        contentColor = if (running == true) adaptivePrimaryColor() else adaptiveSecondaryTextColor(),
-                    )
-                }
-                if (meta.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
-                    AdaptiveText(
-                        text = meta,
-                        style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                        color = adaptiveSecondaryTextColor(),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
             val liters = runtime?.gene?.totalOut ?: 0.0
-            AdaptiveCardSurface(
+            val onlineText = when (online) {
+                true -> "在线"
+                false -> "离线"
+                null -> "状态未知"
+            }
+            val runningText = when (running) {
+                true -> "运行中"
+                false -> "已停止"
+                null -> "状态未知"
+            }
+            val heroSummary = if (liters >= 1000.0) {
+                "累计出水量 · ≈ ${String.format(Locale.US, "%.2f", liters / 1000.0)} 吨 · $onlineText · $runningText"
+            } else {
+                "累计出水量 · $onlineText · $runningText"
+            }
+            AdaptiveStatusHeroCard(
+                title = "${String.format(Locale.US, "%.1f", liters)} 升",
+                summary = heroSummary,
+                icon = Icons.Rounded.WaterDrop,
+                tone = if (running == true) StatusHeroTone.Success else StatusHeroTone.Neutral,
+                accentColor = if (running == true) palette.positive else adaptivePrimaryColor(),
+                glasmioIcon = Icons.Rounded.WaterDrop,
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-            ) {
-                AdaptiveText(
-                    text = "累计出水量",
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.labelMedium),
-                    color = adaptiveSecondaryTextColor(),
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    AdaptiveText(
-                        text = String.format(Locale.US, "%.1f", liters),
-                        style = adaptiveTitleStyle(MaterialTheme.typography.headlineMedium),
-                        color = adaptiveOnSurfaceColor(),
-                    )
-                    AdaptiveText(
-                        text = "升",
-                        style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                        color = adaptiveSecondaryTextColor(),
-                    )
-                    if (liters >= 1000.0) {
-                        Spacer(Modifier.weight(1f))
+                metaContent = if (meta.isBlank()) {
+                    null
+                } else {
+                    { contentColor ->
                         AdaptiveText(
-                            text = String.format(Locale.US, "≈ %.2f 吨", liters / 1000.0),
-                            style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                            color = adaptiveSecondaryTextColor(),
+                            text = meta,
+                            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                            color = contentColor.copy(alpha = 0.82f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
-                }
-            }
+                },
+            )
 
             val gene = runtime?.gene
-            AdaptiveCardSurface(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            ) {
+            OasisPanel(modifier = Modifier.fillMaxWidth()) {
                 DetailRow(
                     "实时流速",
                     gene?.let { String.format(Locale.US, "%.2f", it.velocity) } ?: "—",
                 )
-                AdaptiveHorizontalDivider()
+                OasisRowDivider(startInset = 16)
                 DetailRow("脉冲计数", gene?.pulse?.toString() ?: "—")
-                AdaptiveHorizontalDivider()
+                OasisRowDivider(startInset = 16)
                 DetailRow("工作模式", gene?.let { modeText(it.mode) } ?: "—")
-                AdaptiveHorizontalDivider()
+                OasisRowDivider(startInset = 16)
                 DetailRow("开关机次数", gene?.offCount?.toString() ?: "—")
-                AdaptiveHorizontalDivider()
+                OasisRowDivider(startInset = 16)
                 DetailRow(
                     label = "错误码",
                     value = gene?.let { if (it.hasError) it.error.toString() else "正常" } ?: "—",
                     valueColor = if (gene?.hasError == true) adaptiveErrorColor() else adaptiveOnSurfaceColor(),
                 )
-                AdaptiveHorizontalDivider()
+                OasisRowDivider(startInset = 16)
                 DetailRow(
                     label = "付费方式",
                     value = runtime?.let { if (it.prepay) "预付费" else "后付费" } ?: "—",
@@ -280,13 +244,12 @@ fun DeviceDetailScreen(
             val subs = runtime?.subs.orEmpty()
             if (subs.isNotEmpty()) {
                 SectionHeading("分路")
-                subs.forEachIndexed { index, sub ->
-                    AdaptiveCardSurface(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(14.dp),
-                    ) {
+                OasisPanel(modifier = Modifier.fillMaxWidth()) {
+                    subs.forEachIndexed { index, sub ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -307,6 +270,9 @@ fun DeviceDetailScreen(
                                 style = adaptiveTitleStyle(MaterialTheme.typography.titleMedium),
                                 color = adaptivePrimaryColor(),
                             )
+                        }
+                        if (index < subs.lastIndex) {
+                            OasisRowDivider(startInset = 16)
                         }
                     }
                 }
@@ -374,7 +340,7 @@ private fun DetailRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AdaptiveText(
