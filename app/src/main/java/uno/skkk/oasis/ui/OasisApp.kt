@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.xiaotong6666.uihelper.chrome.AdaptiveNavigationShell
 import io.github.xiaotong6666.uihelper.chrome.NavigationShellAction
@@ -32,6 +35,7 @@ import io.github.xiaotong6666.uihelper.chrome.NavigationShellItem
 import io.github.xiaotong6666.uihelper.chrome.NavigationShellTopBarMode
 import io.github.xiaotong6666.uihelper.mode.LocalMiuixVisualStyle
 import io.github.xiaotong6666.uihelper.mode.MiuixVisualStyle
+import kotlinx.coroutines.delay
 import uno.skkk.oasis.data.OasisDevice
 import uno.skkk.oasis.ui.screens.DeviceDetailScreen
 import uno.skkk.oasis.ui.screens.ComplianceScreen
@@ -77,6 +81,16 @@ fun OasisApp() {
     }
     LaunchedEffect(showScoreRecords, state.tokenPresent) {
         if (showScoreRecords && state.tokenPresent) viewModel.loadScoreRecords()
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, state.tokenPresent) {
+        if (!state.tokenPresent) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(15_000)
+                viewModel.pollDevices()
+            }
+        }
     }
 
     val darkTheme = when (appearance.darkMode) {
@@ -258,6 +272,7 @@ fun OasisApp() {
                             contentPadding = contentPadding,
                             pageModifier = pageModifier,
                             onRefresh = viewModel::refresh,
+                            onFilterChange = viewModel::setOrderFilterStatus,
                         )
                         3 -> SettingsScreen(
                             state = state,

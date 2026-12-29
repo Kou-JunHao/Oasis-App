@@ -49,10 +49,11 @@ fun UpdateDialog(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (info.notes.isNotBlank()) {
+            val notes = releaseNotesToText(info.notes)
+            if (notes.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
                 AdaptiveText(
-                    text = info.notes.trim(),
+                    text = notes,
                     modifier = Modifier
                         .heightIn(max = 260.dp)
                         .verticalScroll(rememberScrollState()),
@@ -109,4 +110,32 @@ fun UpdateDialog(
             }
         }
     }
+}
+
+internal fun releaseNotesToText(raw: String): String {
+    if (raw.isBlank()) return ""
+    val output = mutableListOf<String>()
+    var inCodeBlock = false
+    for (line in raw.replace("\r\n", "\n").lines()) {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("```")) {
+            inCodeBlock = !inCodeBlock
+            continue
+        }
+        if (inCodeBlock) {
+            output.add(line)
+            continue
+        }
+        if (trimmed.matches(Regex("^\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?$"))) continue
+        var text = trimmed
+        if (text.startsWith("|") && text.endsWith("|")) {
+            text = text.trim('|').split("|").joinToString(" · ") { it.trim() }
+        }
+        text = text.replace(Regex("^#{1,6}\\s*"), "")
+        text = text.replace(Regex("^>\\s*"), "")
+        text = text.replace("**", "").replace("__", "").replace("`", "")
+        text = text.replace(Regex("!?\\[([^\\]]+)]\\(([^)]+)\\)"), "$1")
+        output.add(text)
+    }
+    return output.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
 }

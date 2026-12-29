@@ -60,6 +60,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     private val _loginState = MutableStateFlow(OasisLoginState())
     val loginState: StateFlow<OasisLoginState> = _loginState.asStateFlow()
     private var loading = false
+    private var pollingDevices = false
     private var lastScoreSubmitAt = 0L
 
     init {
@@ -80,20 +81,22 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         if (present) refresh() else refreshCaptcha()
     }
 
-    fun refresh() {
+    fun refresh(silent: Boolean = false) {
         if (session.token == null) {
             _state.update { it.copy(tokenPresent = false, loading = false, refreshing = false) }
             return
         }
         if (loading) return
         loading = true
-        _state.update {
-            it.copy(
-                tokenPresent = true,
-                loading = it.devices.isEmpty() && it.score == null,
-                refreshing = it.devices.isNotEmpty() || it.score != null,
-                error = null,
-            )
+        if (!silent) {
+            _state.update {
+                it.copy(
+                    tokenPresent = true,
+                    loading = it.devices.isEmpty() && it.score == null,
+                    refreshing = it.devices.isNotEmpty() || it.score != null,
+                    error = null,
+                )
+            }
         }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { loadSnapshot() }
@@ -110,10 +113,26 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     orders = result.orders ?: current.orders,
                     wallet = result.wallet ?: current.wallet,
                     wallets = result.wallets ?: current.wallets,
-                    error = result.error,
+                    error = if (silent) current.error else result.error,
                 )
             }
         }
+    }
+
+    fun pollDevices() {
+        if (session.token == null || loading || pollingDevices) return
+        pollingDevices = true
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { api.fetchDevices() } }
+            pollingDevices = false
+            result.getOrNull()?.let { fresh ->
+                _state.update { it.copy(devices = fresh) }
+            }
+        }
+    }
+
+    fun setOrderFilterStatus(status: Int?) {
+        _state.update { it.copy(orderFilterStatus = status) }
     }
 
     private data class SnapshotResult(

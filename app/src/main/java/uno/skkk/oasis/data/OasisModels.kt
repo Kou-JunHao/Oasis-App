@@ -141,6 +141,7 @@ data class OasisUiState(
     val activeGroupId: String = "all",
     val deviceSearchQuery: String = "",
     val groupMessage: String? = null,
+    val orderFilterStatus: Int? = null,
 )
 
 data class OasisLoginState(
