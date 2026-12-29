@@ -1,6 +1,7 @@
 package uno.skkk.oasis.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,10 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Star
@@ -187,11 +190,17 @@ fun WalletScreen(
                     }
                 },
             )
-            if (score != null && score.signInRules.isNotEmpty()) {
+            if (score != null && (
+                    score.signInRules.isNotEmpty() ||
+                        score.dailyAdId.isNotBlank() ||
+                        score.weekMask != 0
+                    )
+            ) {
                 OasisRowDivider(startInset = 64)
                 SignInRewardBlock(
                     rules = score.signInRules,
                     weekMask = score.weekMask,
+                    dailyBaseScore = score.dailyBaseScore,
                 )
             }
             OasisRowDivider(startInset = 64)
@@ -332,29 +341,110 @@ fun WalletScreen(
 private fun SignInRewardBlock(
     rules: List<ScoreSignInRule>,
     weekMask: Int,
+    dailyBaseScore: Int,
 ) {
     val palette = OasisThemeTokens.palette
+    val names = listOf("一", "二", "三", "四", "五", "六", "日")
+    val todayIndex = LocalDate.now().dayOfWeek.value - 1
+    val signedCount = (0 until 7).count { weekMask and (1 shl it) != 0 }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 68.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        AdaptiveText(
-            text = "连签奖励",
-            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-            color = adaptiveSecondaryTextColor(),
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            rules.forEach { rule ->
-                val achieved = rule.weekMask != 0 && (weekMask and rule.weekMask) == rule.weekMask
-                AdaptiveLabelChip(
-                    label = "${signInRuleLabel(rule)} +${rule.score}",
-                    contentColor = if (achieved) palette.positive else adaptivePrimaryColor(),
-                )
+            AdaptiveText(
+                text = "本周签到",
+                modifier = Modifier.weight(1f),
+                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                color = adaptiveSecondaryTextColor(),
+            )
+            AdaptiveText(
+                text = "已签 $signedCount 天",
+                style = adaptiveFootnoteStyle(MaterialTheme.typography.labelSmall),
+                color = adaptiveSecondaryTextColor(),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            names.forEachIndexed { index, name ->
+                val signed = weekMask and (1 shl index) != 0
+                val isToday = index == todayIndex
+                val cellBackground = when {
+                    signed -> palette.positive.copy(alpha = 0.16f)
+                    isToday -> adaptivePrimaryColor().copy(alpha = 0.12f)
+                    else -> adaptiveOnSurfaceColor().copy(alpha = 0.06f)
+                }
+                val foreground = when {
+                    signed -> palette.positive
+                    isToday -> adaptivePrimaryColor()
+                    else -> adaptiveSecondaryTextColor()
+                }
+                val cellShape = RoundedCornerShape(10.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(cellShape)
+                        .background(cellBackground)
+                        .then(
+                            if (isToday && !signed) {
+                                Modifier.border(1.dp, adaptivePrimaryColor(), cellShape)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    AdaptiveText(
+                        text = name,
+                        style = adaptiveFootnoteStyle(MaterialTheme.typography.labelSmall),
+                        color = foreground,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    if (signed) {
+                        AdaptiveIcon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "周${name}已签到",
+                            modifier = Modifier.size(14.dp),
+                            tint = foreground,
+                        )
+                    } else {
+                        AdaptiveText(
+                            text = if (dailyBaseScore > 0) "+$dailyBaseScore" else "·",
+                            style = adaptiveFootnoteStyle(MaterialTheme.typography.labelSmall),
+                            color = foreground,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        if (rules.isNotEmpty()) {
+            AdaptiveText(
+                text = "连签奖励",
+                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                color = adaptiveSecondaryTextColor(),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rules.forEach { rule ->
+                    val achieved = rule.weekMask != 0 && (weekMask and rule.weekMask) == rule.weekMask
+                    AdaptiveLabelChip(
+                        label = "${signInRuleLabel(rule)} +${rule.score}",
+                        contentColor = if (achieved) palette.positive else adaptivePrimaryColor(),
+                    )
+                }
             }
         }
     }
