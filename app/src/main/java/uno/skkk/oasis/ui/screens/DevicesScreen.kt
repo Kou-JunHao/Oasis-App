@@ -1,5 +1,6 @@
 package uno.skkk.oasis.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,22 +12,30 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
+import io.github.xiaotong6666.uihelper.adaptive.AppTextField
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
@@ -45,7 +54,12 @@ fun DevicesScreen(
     onRefresh: () -> Unit,
     onStart: (OasisDevice) -> Unit,
     onStop: (OasisDevice) -> Unit,
+    onOpenDevice: (OasisDevice) -> Unit,
+    onAddDevice: (String) -> Unit,
 ) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    var draftId by remember { mutableStateOf("") }
+
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
         modifier = pageModifier.fillMaxSize(),
@@ -70,6 +84,21 @@ fun DevicesScreen(
                 )
                 if (state.loading || state.refreshing) {
                     AdaptiveCircularProgressIndicator(modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(8.dp))
+                AdaptiveFilledIconButton(
+                    onClick = {
+                        draftId = ""
+                        showAddDialog = true
+                    },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    AdaptiveIcon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = "添加设备",
+                        modifier = Modifier.size(20.dp),
+                        tint = adaptiveOnSurfaceColor(),
+                    )
                 }
             }
         }
@@ -120,7 +149,63 @@ fun DevicesScreen(
                 busyAny = state.busyDeviceId != null,
                 onStart = { onStart(device) },
                 onStop = { onStop(device) },
+                onOpen = { onOpenDevice(device) },
             )
+        }
+    }
+
+    if (showAddDialog) {
+        Dialog(onDismissRequest = { showAddDialog = false }) {
+            AdaptiveCardSurface(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(20.dp),
+            ) {
+                AdaptiveText(
+                    text = "添加设备",
+                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
+                    color = adaptiveOnSurfaceColor(),
+                )
+                Spacer(Modifier.height(12.dp))
+                AppTextField(
+                    value = draftId,
+                    onValueChange = { value ->
+                        draftId = value.filter { it.isLetterOrDigit() }.lowercase().take(16)
+                    },
+                    label = "设备 ID",
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AdaptiveButton(onClick = { showAddDialog = false }) {
+                        AdaptiveText(
+                            text = "取消",
+                            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                            color = LocalContentColor.current,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    AdaptiveButton(
+                        onClick = {
+                            val id = draftId.trim()
+                            showAddDialog = false
+                            onAddDevice(id)
+                        },
+                        enabled = draftId.matches(Regex("[0-9a-z]{12,16}")) && !state.deviceListBusy,
+                        prominent = true,
+                    ) {
+                        AdaptiveText(
+                            text = "添加",
+                            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                            color = LocalContentColor.current,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -132,6 +217,7 @@ private fun DeviceCard(
     busyAny: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val running = device.running
     val online = device.online
@@ -157,7 +243,9 @@ private fun DeviceCard(
         .joinToString(" · ")
 
     AdaptiveCardSurface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = "查看设备详情", onClick = onOpen),
         contentPadding = PaddingValues(16.dp),
     ) {
         Row(

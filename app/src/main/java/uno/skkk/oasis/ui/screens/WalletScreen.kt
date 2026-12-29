@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,12 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSurfaceTone
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveTextButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveTonalSurface
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
@@ -35,7 +38,9 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
+import uno.skkk.oasis.data.ScoreMission
 import uno.skkk.oasis.data.OasisUiState
+import java.time.LocalDate
 
 @Composable
 fun WalletScreen(
@@ -43,6 +48,10 @@ fun WalletScreen(
     contentPadding: PaddingValues,
     pageModifier: Modifier,
     onRefresh: () -> Unit,
+    onSignIn: () -> Unit,
+    onExecuteTask: (ScoreMission) -> Unit,
+    onClearScoreMessage: () -> Unit,
+    onOpenRecords: () -> Unit,
 ) {
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
@@ -136,44 +145,79 @@ fun WalletScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
-            }
-        }
-
-        val wallet = state.wallet
-        if (wallet != null) {
-            AdaptiveCardSurface(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(16.dp),
-            ) {
-                AdaptiveText(
-                    text = "水卡",
-                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptiveOnSurfaceColor(),
-                )
+                val weekday = LocalDate.now().dayOfWeek.value
+                val signedToday = (score.weekMask and (1 shl (weekday - 1))) != 0
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetricTile(
-                        label = "总余额",
-                        value = formatMoney(wallet.total),
-                        modifier = Modifier.weight(1f),
-                        emphasized = true,
-                    )
-                    MetricTile(
-                        label = "现金",
-                        value = formatMoney(wallet.cash),
-                        modifier = Modifier.weight(1f),
-                    )
-                    MetricTile(
-                        label = "赠送",
-                        value = formatMoney(wallet.gift),
-                        modifier = Modifier.weight(1f),
+                AdaptiveButton(
+                    onClick = onSignIn,
+                    enabled = score.dailyAdId.isNotBlank() && !signedToday && !state.scoreBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    prominent = score.dailyAdId.isNotBlank() && !signedToday,
+                ) {
+                    AdaptiveText(
+                        text = when {
+                            state.scoreBusy -> "签到中"
+                            score.dailyAdId.isBlank() -> "签到不可用"
+                            signedToday -> "今日已签到"
+                            else -> "签到 +${score.dailyBaseScore}"
+                        },
+                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                        color = LocalContentColor.current,
                     )
                 }
             }
         }
 
+        if (state.scoreMessage != null) {
+            InfoBanner(message = state.scoreMessage, onClick = onClearScoreMessage)
+        }
+
+        val wallets = state.wallets.ifEmpty { listOfNotNull(state.wallet) }
+        if (wallets.isNotEmpty()) {
+            SectionHeading("水卡")
+            wallets.forEachIndexed { index, wallet ->
+                AdaptiveCardSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp),
+                ) {
+                    AdaptiveText(
+                        text = wallet.name.ifBlank { if (index == 0) "主钱包" else "水卡 ${index + 1}" },
+                        style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                        color = adaptiveOnSurfaceColor(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricTile(
+                            label = "总余额",
+                            value = formatMoney(wallet.total),
+                            modifier = Modifier.weight(1f),
+                            emphasized = true,
+                        )
+                        MetricTile(
+                            label = "现金",
+                            value = formatMoney(wallet.cash),
+                            modifier = Modifier.weight(1f),
+                        )
+                        MetricTile(
+                            label = "赠送",
+                            value = formatMoney(wallet.gift),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
         val missions = state.score?.missions.orEmpty()
-        SectionHeading("任务")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionHeading("任务", Modifier.weight(1f))
+            AdaptiveTextButton(text = "积分明细", onClick = onOpenRecords)
+        }
         val activeScore = state.score
         if (activeScore == null || missions.isEmpty()) {
             AdaptiveCardSurface(
@@ -208,15 +252,28 @@ fun WalletScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             AdaptiveText(
-                                text = "剩余 $remaining / ${mission.limit}",
+                                text = "剩余 $remaining / ${mission.limit} · +${mission.score}",
                                 style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                                 color = adaptiveSecondaryTextColor(),
                             )
                         }
-                        AdaptiveLabelChip(
-                            label = if (remaining > 0) "+${mission.score}" else "已完成",
-                            contentColor = if (remaining > 0) adaptivePrimaryColor() else adaptiveSecondaryTextColor(),
-                        )
+                        if (mission.score > 0) {
+                            val needsOfficialVideo = mission.refId == "1705776998"
+                            AdaptiveButton(
+                                onClick = { onExecuteTask(mission) },
+                                enabled = remaining > 0 && !state.scoreBusy && !needsOfficialVideo,
+                            ) {
+                                AdaptiveText(
+                                    text = when {
+                                        remaining <= 0 -> "已完成"
+                                        needsOfficialVideo -> "需官方视频"
+                                        else -> "执行"
+                                    },
+                                    style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                                    color = LocalContentColor.current,
+                                )
+                            }
+                        }
                     }
                 }
             }

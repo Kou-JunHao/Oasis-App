@@ -1,6 +1,7 @@
 package uno.skkk.oasis.ui
 
 import android.app.Application
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -13,13 +14,16 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.xiaotong6666.uihelper.chrome.AdaptiveNavigationShell
@@ -28,8 +32,15 @@ import io.github.xiaotong6666.uihelper.chrome.NavigationShellItem
 import io.github.xiaotong6666.uihelper.chrome.NavigationShellTopBarMode
 import io.github.xiaotong6666.uihelper.mode.LocalMiuixVisualStyle
 import io.github.xiaotong6666.uihelper.mode.MiuixVisualStyle
+import uno.skkk.oasis.data.OasisDevice
+import uno.skkk.oasis.ui.screens.DeviceDetailScreen
+import uno.skkk.oasis.ui.screens.ComplianceScreen
+import uno.skkk.oasis.ui.screens.DisclaimerBody
+import uno.skkk.oasis.ui.screens.DisclaimerGate
+import uno.skkk.oasis.ui.screens.LicensesBody
+import uno.skkk.oasis.ui.screens.ScoreRecordsScreen
 import uno.skkk.oasis.ui.screens.DevicesScreen
-import uno.skkk.oasis.ui.screens.LoginRequiredScreen
+import uno.skkk.oasis.ui.screens.LoginScreen
 import uno.skkk.oasis.ui.screens.OrdersScreen
 import uno.skkk.oasis.ui.screens.SettingsScreen
 import uno.skkk.oasis.ui.screens.WalletScreen
@@ -44,10 +55,27 @@ import uno.skkk.oasis.ui.theme.OasisThemeTokens
 fun OasisApp() {
     val context = LocalContext.current
     val application = context.applicationContext as Application
+    val prefs = remember(application) { application.getSharedPreferences("oasis_prefs", Context.MODE_PRIVATE) }
+    val uriHandler = LocalUriHandler.current
     val appearanceStore = remember(application) { OasisAppearanceStore(application) }
     val appearance by appearanceStore.state.collectAsStateWithLifecycle()
     val viewModel: OasisViewModel = viewModel(factory = OasisViewModel.Factory(application))
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val loginState by viewModel.loginState.collectAsStateWithLifecycle()
+    var detailDevice by remember { mutableStateOf<OasisDevice?>(null) }
+    var compliancePage by remember { mutableStateOf<String?>(null) }
+    var showScoreRecords by remember { mutableStateOf(false) }
+    var disclaimerAccepted by remember { mutableStateOf(prefs.getBoolean("disclaimer_accepted", false)) }
+    LaunchedEffect(state.tokenPresent) {
+        if (!state.tokenPresent) {
+            detailDevice = null
+            compliancePage = null
+            showScoreRecords = false
+        }
+    }
+    LaunchedEffect(showScoreRecords, state.tokenPresent) {
+        if (showScoreRecords && state.tokenPresent) viewModel.loadScoreRecords()
+    }
 
     val darkTheme = when (appearance.darkMode) {
         1 -> false
@@ -77,8 +105,55 @@ fun OasisApp() {
                     .fillMaxSize()
                     .background(OasisThemeTokens.palette.groupedBackground),
             ) {
+                if (!disclaimerAccepted) {
+                    DisclaimerGate(
+                        onAccept = {
+                            prefs.edit().putBoolean("disclaimer_accepted", true).apply()
+                            disclaimerAccepted = true
+                        },
+                    )
+                    return@Box
+                }
                 if (!state.tokenPresent) {
-                    LoginRequiredScreen(onReloadSession = viewModel::reloadSession)
+                    LoginScreen(
+                        state = loginState,
+                        onPhoneChange = viewModel::updateLoginPhone,
+                        onCaptchaChange = viewModel::updateCaptchaCode,
+                        onSmsChange = viewModel::updateSmsCode,
+                        onRefreshCaptcha = viewModel::refreshCaptcha,
+                        onRequestSms = viewModel::requestSmsCode,
+                        onLogin = viewModel::login,
+                    )
+                    return@Box
+                }
+                val currentCompliancePage = compliancePage
+                if (currentCompliancePage != null) {
+                    ComplianceScreen(
+                        title = if (currentCompliancePage == "licenses") "开源许可" else "免责声明",
+                        onBack = { compliancePage = null },
+                    ) {
+                        if (currentCompliancePage == "licenses") LicensesBody() else DisclaimerBody()
+                    }
+                    return@Box
+                }
+                if (showScoreRecords) {
+                    ScoreRecordsScreen(
+                        state = state,
+                        onBack = { showScoreRecords = false },
+                        onRefresh = viewModel::loadScoreRecords,
+                    )
+                    return@Box
+                }
+                val openDevice = detailDevice
+                if (openDevice != null) {
+                    DeviceDetailScreen(
+                        device = openDevice,
+                        onBack = { detailDevice = null },
+                        onRemove = {
+                            detailDevice = null
+                            viewModel.removeDevice(openDevice)
+                        },
+                    )
                     return@Box
                 }
 
@@ -138,12 +213,18 @@ fun OasisApp() {
                             onRefresh = viewModel::refresh,
                             onStart = viewModel::startDevice,
                             onStop = viewModel::stopDevice,
+                            onOpenDevice = { detailDevice = it },
+                            onAddDevice = viewModel::addDevice,
                         )
                         1 -> WalletScreen(
                             state = state,
                             contentPadding = contentPadding,
                             pageModifier = pageModifier,
                             onRefresh = viewModel::refresh,
+                            onSignIn = viewModel::signIn,
+                            onExecuteTask = viewModel::executeTask,
+                            onClearScoreMessage = viewModel::clearScoreMessage,
+                            onOpenRecords = { showScoreRecords = true },
                         )
                         2 -> OrdersScreen(
                             state = state,
@@ -163,6 +244,14 @@ fun OasisApp() {
                             onMiuixStyleChange = appearanceStore::setMiuixStyle,
                             onReloadSession = viewModel::reloadSession,
                             onLogout = viewModel::logout,
+                            onOpenPrivacy = {
+                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/clause")
+                            },
+                            onOpenAgreement = {
+                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/agreement")
+                            },
+                            onOpenLicenses = { compliancePage = "licenses" },
+                            onOpenDisclaimer = { compliancePage = "disclaimer" },
                         )
                     }
                 }

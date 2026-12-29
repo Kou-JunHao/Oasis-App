@@ -9,6 +9,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -49,6 +51,10 @@ fun SettingsScreen(
     onMiuixStyleChange: (OasisMiuixStyle) -> Unit,
     onReloadSession: () -> Unit,
     onLogout: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenAgreement: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onOpenDisclaimer: () -> Unit,
 ) {
     val styles = remember { availableOasisStyles() }
     val styleLabels = remember(styles) { styles.map { it.oasisStyleLabel } }
@@ -153,6 +159,43 @@ fun SettingsScreen(
                         description = "将清除本机登录态",
                         icon = Icons.Rounded.Logout,
                         onClick = onLogout,
+                    )
+                }
+            }
+        }
+
+        SettingsSection(title = "支持") {
+            NativeSettingsSegmentedGroup {
+                item(key = "privacy") {
+                    NativeSettingsNavigationItem(
+                        title = "隐私协议",
+                        description = "",
+                        icon = Icons.Rounded.Description,
+                        onClick = onOpenPrivacy,
+                    )
+                }
+                item(key = "agreement") {
+                    NativeSettingsNavigationItem(
+                        title = "用户协议",
+                        description = "",
+                        icon = Icons.Rounded.Description,
+                        onClick = onOpenAgreement,
+                    )
+                }
+                item(key = "licenses") {
+                    NativeSettingsNavigationItem(
+                        title = "开源许可",
+                        description = "",
+                        icon = Icons.Rounded.Info,
+                        onClick = onOpenLicenses,
+                    )
+                }
+                item(key = "disclaimer") {
+                    NativeSettingsNavigationItem(
+                        title = "免责声明",
+                        description = "",
+                        icon = Icons.Rounded.Info,
+                        onClick = onOpenDisclaimer,
                     )
                 }
             }
