@@ -1,143 +1,68 @@
-# Oasis App - Anti-Ad <details><summary>~~i████798~~</summary>iLife798</details> 项目
+# Oasis（Kotlin + Jetpack Compose）
 
-这是一个针对<details><summary>~~i████798~~</summary>iLife798</details>用户的去广告解决方案项目
+Oasis 是一个无广告的简洁控制客户端，包名 `uno.skkk.oasis`。当前 `kotlin-compose` 分支为 Kotlin + Jetpack Compose 原生重写版本，后续将并入 `main`。
 
-## 项目结构
+## 分支规范
 
-### 📱 oasis_flutter (主要开发版本)
-位于 `oasis_flutter/` 文件夹下，这是 **OasisAPP** 的 Flutter 跨平台实现。
+| 分支 | 内容 | 根目录工程 |
+|---|---|---|
+| `main` | Kotlin + Jetpack Compose 主分支 | Compose 工程（`app/`、`gradle/`、`uihelper/` 等） |
+| `kotlin-compose` | Compose 开发分支（当前） | 同上 |
+| `flutter` | 旧 Flutter 独立分支 | Flutter 工程（`lib/`、`pubspec.yaml`、`android/` 等） |
 
-- **应用包名**: `uno.skkk.oasis`
-- **最低支持版本**: Android 7.0 (API 24)
-- **目标版本**: Android 16 (API 36)
-- **开发框架**: Flutter 3.27+
-- **架构**: Provider 状态管理 + Material Design 3
+各分支根目录只保留本技术栈的工程文件；参考源码与抓包分析产物不随分支提交。
 
-#### 主要特性
-- 跨平台支持（Android为主）
-- 现代化的 Material Design 3 界面
-- 流畅的用户体验
-- 应用内更新功能
-- 完整的设备管理和控制
-- 钱包充值与订单管理
+## 四套真实 UI 库
 
-### 🚧 Oasis-Android (已暂停维护)
-位于 `Oasis-Android/` 文件夹下，这是 **OasisAPP** 的 Android 原生实现。
+四套外观均由各自原生组件库渲染，不使用自绘仿制主题：
 
-- **状态**: ⚠️ **暂停维护，建议使用 Flutter 版本**
-- **应用包名**: `uno.skkk.oasis`
-- **开发语言**: Kotlin
-- **架构**: 使用 Hilt 依赖注入，ViewBinding
+| 风格 | 原生库 | 说明 |
+|---|---|---|
+| Material | `androidx.compose.material3` 1.6.0-alpha03 + `MaterialExpressiveTheme` + `materialkolor` 6.1.0 | Material 3 Expressive，莫奈动态取色 |
+| MIUIX | `top.yukonga.miuix.kmp` 0.9.5-rc06（经 `uihelper` 引入） | KernelSU 同款 Miuix：OS4 实时玻璃顶栏与悬浮胶囊底栏，可切 OS3 |
+| Fluent | `io.github.compose-fluent:fluent-android` 0.2.0-SNAPSHOT | WinUI 3 / Fluent 2，支持冷雾 Mica |
+| Glasmio | `io.github.neoruaa.glasmio` 0.1.7 | 液态玻璃材质、折叠大标题、玻璃底栏 |
 
-> **注意**: Kotlin 版本已暂停维护，所有新功能和更新将在 Flutter 版本中进行。推荐使用 `oasis_flutter` 获取最新功能和更好的体验。
+自适应外壳、外观令牌与设置组件复用了 DuckDetector 的 `uihelper` 子模块（Apache-2.0，已 vendored 到 `uihelper/`）。MIUIX 视觉与交互对照 [KernelSU](https://github.com/tiann/KernelSU) Manager（仅作参考，未复制其源码）。
 
+## 技术栈与构建
 
-## 项目目标
+- Android Gradle Plugin 9.5.3、Gradle 9.9.4、Kotlin 2.5.0、Compose BOM 2026.12.00
+- `compileSdk = 37`（minor 2）、`targetSdk = 37`、`minSdk = 29`
+- `uihelper` 以 Gradle composite build 引入；`uihelper/gradle/sfcompose-plugin` 的 Java toolchain 从 17 调整为 21（本仓库仅提供 JDK 21）
+- 需要 JDK 21 与 Android SDK Platform 37.2
 
-本项目旨在为<details><summary>~~i████798~~</summary>iLife798</details>用户提供一个无广告的控制界面，解决原厂应用广告过多的问题。
-
-### 主要功能
-- 设备控制和管理
-- 去除原厂应用中的广告内容
-- 提供清洁、简洁的用户界面
-
-## 快速开始
-
-### Flutter 应用 (oasis_flutter) - 推荐
-```bash
-cd oasis_flutter
-flutter pub get
-flutter run
+```powershell
+$env:JAVA_HOME = "<JDK 21 路径>"
+.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest
 ```
 
-#### 构建发布版本
-```bash
-# 构建所有架构的APK（推荐）
-flutter build apk --release --split-per-abi
+生成 APK：`app/build/outputs/apk/debug/app-debug.apk`。
 
-# 构建特定架构
-flutter build apk --release --target-platform android-arm64
-```
+## 已实现功能
 
-### Android 应用 (Oasis-Android) - 已暂停维护
-```bash
-cd Oasis-Android
-./gradlew build
-```
+- **登录**：图形验证码 + 短信验证码 + 3.1.10+ keyed BLAKE3 登录签名（服务器时间校正）；登录态保存在 `oasis_prefs`，兼容本地 token 注入验证
+- **设备**：列表与在线/运行状态、启动/停止；详情页 5 秒轮询（累计出水量、实时流速、脉冲、工作模式、错误码、付费方式、分路）；手输设备 ID 添加、二次确认删除
+- **钱包与积分**：用户信息、多钱包余额（总余额/现金/赠送）、可用/累计积分、每日签到、任务执行（`popsreen` 可提交，`1705776998` 需官方激励视频不直发，30 秒冷却）、积分明细与本地估算用水
+- **订单**：最近 20 条订单记录
+- **外观**：四套真实 UI 库切换，主题深浅/跟随系统、Material 动态取色、MIUIX OS3/OS4、Fluent 冷雾质感
+- **合规**：首次启动免责声明（5 秒后可同意）、隐私协议、用户协议、开源许可、版本与 UI 库信息
+- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量
 
+## 尚未移植
 
-## 技术栈
+- 扫码添加设备（CameraX/ML Kit）、设备搜索/备注/置顶/分组、15 秒前台轮询
+- 充值/支付宝支付、积分兑换/抽奖商城、订单筛选/分页/详情、钱包明细与交易记录分页
+- 帮助 FAQ/在线客服/工单、自动更新
+- 桌面小部件、快捷设置磁贴、喝水提醒、推送、多设备类型详情（门锁、考勤等）
 
-### Flutter 应用 (主要开发版本)
-- **框架**: Flutter 3.27+
-- **语言**: Dart
-- **最低 SDK**: Android 24 (Android 7.0)
-- **目标 SDK**: Android 34 (Android 15)
-- **状态管理**: Provider
-- **UI**: Material Design 3
-- **主要依赖**:
-  - go_router (路由导航)
-  - http (网络请求)
-  - shared_preferences (本地存储)
-  - mobile_scanner (二维码扫描)
-  - camera (相机功能)
-  - flutter_markdown (Markdown渲染)
-  - permission_handler (权限管理)
+## 参考项目与许可
 
-### Android 应用 (已暂停维护)
-- **语言**: Kotlin
-- **最低 SDK**: 24 (Android 7.0)
-- **目标 SDK**: 36 (Android 16)
-- **依赖注入**: Hilt
-- **UI**: ViewBinding + Material Design
+- DuckDetector / `uihelper` — Apache-2.0；主题令牌、字体与自适应组件来源
+- [KernelSU](https://github.com/tiann/KernelSU) — GPL-3.0；Miuix 风格参考
+- [life-798](https://github.com/nocookies111/life-798) — MIT；积分任务/签到/签名协议参考
+- [anti-ad-ilife-798](https://github.com/KynixInHK/anti-ad-ilife-798) — MIT；项目思路参考
+- 其余依赖见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) 与 `LICENSES/`
 
-
-
-## 贡献指南
-
-欢迎提交 Issue 和 Pull Request 来改进项目。
-
-### 开发环境要求
-- **Flutter**: Flutter SDK 3.27 或更高版本
-- **Android Studio**: Arctic Fox 或更高版本（推荐安装 Flutter 和 Dart 插件）
-- **VS Code**: 可选，需安装 Flutter 和 Dart 扩展
-
-## 免责声明
-
-本项目仅供学习和研究使用，不用于商业目的。所有后果由使用者承担，与项目作者无关。
-
-## 第三方许可证
-
-本项目使用了多个开源库，详细的第三方许可证信息请参见：
-- [第三方许可证列表](THIRD_PARTY_LICENSES.md)
-- [许可证文件目录](LICENSES/)
-
-主要使用的开源库包括：
-
-### Flutter 版本
-- **Flutter SDK** - BSD License
-- **Material Design Components** - Apache License 2.0
-- **go_router** - BSD License
-- **provider** - MIT License
-- **http** - BSD License
-- **其他库** - 详见 pubspec.yaml
-
-### Android (Kotlin) 版本
-- **AndroidX 系列库** - Apache License 2.0
-- **Material Design Components** - Apache License 2.0
-- **Retrofit & OkHttp** - Apache License 2.0
-- **Glide** - BSD License
-- **Dagger Hilt** - Apache License 2.0
-- **其他库** - 详见第三方许可证文件
-
-## 联系方式
-
-如有问题或建议，请通过 GitHub Issues 联系我们。
-
----
-
-感谢原项目 [anti-ad-ilife-798](https://github.com/KynixInHK/anti-ad-ilife-798) 提供的灵感和技术支持；
-积分任务、每日签到与积分提交签名算法的实现参考了 [life-798 (WaterWidget)](https://github.com/nocookies111/life-798)（均为 MIT 许可证）。
-应用内可在「设置 → 关于应用 → 开源许可」查看完整的第三方库与参考项目清单。
-
-**注意**: 请确保在使用本项目前了解相关法律法规，并承担相应责任。本应用承诺不会远程传输您的个人数据，也不会将用户数据分享给任何第三方。均使用原应用的API。
+本项目仅供学习和研究使用，不用于商业目的；所有后果由使用者承担。应用仅使用官方 API，不收集或上传个人敏感信息。
