@@ -58,6 +58,12 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 - 在线客服/工单、GitHub 镜像源、伪装版本号、支持作者/捐赠入口
 - 推送通知、多设备类型详情（门锁、考勤、BLE 等，当前账号均为水控/直饮机）
 
+## Redroid 硬件 GPU 实验状态
+
+- 临时容器（5556）已验证：bionic 进程内 Polygon（Mesa 24.0.8 Android no-DRM）+ Gallium D3D12 可在宿主 RX 580 上真实渲染，`eglprobe` 回读正确；SurfaceFlinger 的 `GLES` 报告为 `Microsoft Corporation, D3D12 (Radeon RX 580 Series)`，Settings 能启动并产生帧统计。
+- 尚未解决：RenderEngine 合成 FBO 不完整、无当前上下文创建的 AHB EGLImage 跨上下文数据丢失、缺少 GPU→AHB 回写，导致 `screencap` 失败和画面不正确；systemui 仍崩溃循环。
+- 因此 `redroid14` 保持原样（guest/SwiftShader + 数据卷未动），未切换为硬件 GPU；完整证据、补丁与复现脚本见 `_re/redroid/GPU_ACCEL.md`。
+
 ## 参考项目与许可
 
 - DuckDetector / `uihelper` — Apache-2.0；主题令牌、字体与自适应组件来源
