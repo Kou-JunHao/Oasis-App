@@ -1,0 +1,29 @@
+package uno.skkk.oasis.data
+
+import android.content.Context
+
+/**
+ * 本地登录态。与官方 App 的账号体系兼容：
+ * token = 官方登录响应 data.al.token，user_id = data.al.uid。
+ *
+ * SharedPreferences 文件名 oasis_prefs.xml，便于通过 root 写入官方凭据做同账号登录验证。
+ */
+class OasisSession(context: Context) {
+    private val prefs = context.getSharedPreferences("oasis_prefs", Context.MODE_PRIVATE)
+
+    val token: String?
+        get() = prefs.getString("token", null)?.takeIf { it.isNotBlank() }
+
+    fun userOrNull(): OasisUser? {
+        if (token == null) return null
+        val id = prefs.getString("user_id", "").orEmpty()
+        val phone = prefs.getString("user_phone", "").orEmpty()
+        val name = prefs.getString("user_name", "").orEmpty().ifBlank { phone.ifBlank { "未命名用户" } }
+        val avatar = prefs.getString("user_avatar", "").orEmpty()
+        return OasisUser(id = id, name = name, phone = phone, avatar = avatar)
+    }
+
+    fun clear() {
+        prefs.edit().clear().apply()
+    }
+}
