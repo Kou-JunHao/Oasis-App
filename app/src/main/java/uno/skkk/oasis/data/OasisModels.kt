@@ -70,6 +70,7 @@ data class OasisScore(
     val dailyBaseScore: Int = 0,
     val weekMask: Int = 0,
     val limits: Map<String, Int> = emptyMap(),
+    val signInRules: List<ScoreSignInRule> = emptyList(),
 ) {
     val moneyText: String get() = "≈¥${String.format("%.2f", validScore / 1000.0)}"
 
@@ -78,6 +79,12 @@ data class OasisScore(
         return limit.coerceAtLeast(0)
     }
 }
+
+data class ScoreSignInRule(
+    val weekMask: Int = 0,
+    val score: Int = 0,
+    val message: String = "",
+)
 
 data class OasisOrder(
     val id: String,

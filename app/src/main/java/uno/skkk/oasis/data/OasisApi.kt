@@ -269,6 +269,17 @@ class OasisApi(private val tokenProvider: () -> String?) {
         readLimits(data.arr("limits"))
         val dailyRsp = data.obj("dailyRSP")
         val weekMask = info.obj("daily")?.int("week", 0) ?: 0
+        val signInRules = dailyRsp.arr("config")?.mapNotNull { el ->
+            val o = el.obj() ?: return@mapNotNull null
+            val rule = o.int("rule", 0)
+            val score = o.int("score", 0)
+            if (rule <= 0 || score <= 0) return@mapNotNull null
+            ScoreSignInRule(
+                weekMask = rule,
+                score = score,
+                message = o.str("msg", "").trim(),
+            )
+        }.orEmpty()
         return OasisScore(
             validScore = valid,
             totalScore = total,
@@ -277,6 +288,7 @@ class OasisApi(private val tokenProvider: () -> String?) {
             dailyBaseScore = dailyRsp.int("score", 0),
             weekMask = weekMask,
             limits = limits,
+            signInRules = signInRules,
         )
     }
 

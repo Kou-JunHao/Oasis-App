@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,6 +57,7 @@ import uno.skkk.oasis.data.OasisScore
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
+import uno.skkk.oasis.data.ScoreSignInRule
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
 import java.time.LocalDate
 
@@ -184,6 +187,13 @@ fun WalletScreen(
                     }
                 },
             )
+            if (score != null && score.signInRules.isNotEmpty()) {
+                OasisRowDivider(startInset = 64)
+                SignInRewardBlock(
+                    rules = score.signInRules,
+                    weekMask = score.weekMask,
+                )
+            }
             OasisRowDivider(startInset = 64)
             OasisActionRow(
                 icon = Icons.Rounded.Redeem,
@@ -315,6 +325,50 @@ fun WalletScreen(
             onDismiss = { showWalletOrder = false },
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SignInRewardBlock(
+    rules: List<ScoreSignInRule>,
+    weekMask: Int,
+) {
+    val palette = OasisThemeTokens.palette
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 68.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AdaptiveText(
+            text = "连签奖励",
+            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+            color = adaptiveSecondaryTextColor(),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            rules.forEach { rule ->
+                val achieved = rule.weekMask != 0 && (weekMask and rule.weekMask) == rule.weekMask
+                AdaptiveLabelChip(
+                    label = "${signInRuleLabel(rule)} +${rule.score}",
+                    contentColor = if (achieved) palette.positive else adaptivePrimaryColor(),
+                )
+            }
+        }
+    }
+}
+
+private fun signInRuleLabel(rule: ScoreSignInRule): String {
+    val names = listOf("一", "二", "三", "四", "五", "六", "日")
+    val days = mutableListOf<String>()
+    for (i in 0 until 7) {
+        if (rule.weekMask and (1 shl i) != 0) days += names[i]
+    }
+    if (days.size == 7) return "连续 7 天"
+    if (days.isEmpty()) return rule.message.ifBlank { "奖励" }
+    return if (days.size == 1) "周${days.first()}" else "周${days.first()}-${days.last()}"
 }
 
 @Composable
