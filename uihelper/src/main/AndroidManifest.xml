@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:tools="http://schemas.android.com/tools">
+    <!-- The MIUIX blur artifact declares API 33. Its shader path is gated in
+         uihelper/miuix/effect/Blur.kt and an opaque surface is used below 33. -->
+    <!-- Glasmio has a minimum of API 31. AdaptiveTheme resolves it to Material below
+         API 31; native Glasmio entry points are reached only through that mode. -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur,io.github.neoruaa.glasmio.core,io.github.neoruaa.glasmio.icons,io.github.neoruaa.glasmio.glass,io.github.neoruaa.glasmio.ui,io.github.neoruaa.glasmio.scaffold,io.github.neoruaa.glasmio.preference" />
+</manifest>
