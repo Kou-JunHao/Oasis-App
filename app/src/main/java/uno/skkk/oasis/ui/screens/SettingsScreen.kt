@@ -15,6 +15,7 @@ import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -55,6 +56,12 @@ fun SettingsScreen(
     onOpenAgreement: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenDisclaimer: () -> Unit,
+    autoCheckUpdate: Boolean,
+    updateChecking: Boolean,
+    updateMessage: String?,
+    onAutoCheckUpdateChange: (Boolean) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onClearUpdateMessage: () -> Unit,
 ) {
     val styles = remember { availableOasisStyles() }
     val styleLabels = remember(styles) { styles.map { it.oasisStyleLabel } }
@@ -123,6 +130,33 @@ fun SettingsScreen(
                         description = "",
                         icon = Icons.Rounded.ColorLens,
                         onCheckedChange = onDynamicColorChange,
+                    )
+                }
+            }
+        }
+
+        SettingsSection(title = "更新") {
+            NativeSettingsSegmentedGroup {
+                item(key = "auto_update") {
+                    NativeSettingsToggleItem(
+                        checked = autoCheckUpdate,
+                        title = "自动检查更新",
+                        description = "",
+                        icon = Icons.Rounded.Update,
+                        onCheckedChange = onAutoCheckUpdateChange,
+                    )
+                }
+                item(key = "check_update") {
+                    NativeSettingsNavigationItem(
+                        title = if (updateChecking) "正在检查…" else "检查更新",
+                        description = updateMessage.orEmpty(),
+                        icon = Icons.Rounded.Update,
+                        onClick = {
+                            if (!updateChecking) {
+                                onClearUpdateMessage()
+                                onCheckUpdate()
+                            }
+                        },
                     )
                 }
             }

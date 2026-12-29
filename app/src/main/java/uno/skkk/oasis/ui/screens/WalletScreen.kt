@@ -1,6 +1,7 @@
 package uno.skkk.oasis.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +30,6 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSurfaceTone
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveTextButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveTonalSurface
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
@@ -216,7 +217,14 @@ fun WalletScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionHeading("任务", Modifier.weight(1f))
-            AdaptiveTextButton(text = "积分明细", onClick = onOpenRecords)
+            AdaptiveText(
+                text = "积分明细",
+                modifier = Modifier
+                    .clickable(onClick = onOpenRecords)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                color = adaptivePrimaryColor(),
+            )
         }
         val activeScore = state.score
         if (activeScore == null || missions.isEmpty()) {

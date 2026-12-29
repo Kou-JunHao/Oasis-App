@@ -432,17 +432,25 @@ fun AdaptiveButton(
             content = content,
         )
 
-        UiMode.Miuix -> MiuixButton(
-            onClick = onClick,
-            modifier = modifier,
-            enabled = enabled,
-            colors = if (prominent) {
+        UiMode.Miuix -> {
+            val colors = if (prominent) {
                 MiuixButtonDefaults.buttonColorsPrimary()
             } else {
                 MiuixButtonDefaults.buttonColors()
-            },
-            content = content,
-        )
+            }
+            MiuixButton(
+                onClick = onClick,
+                modifier = modifier,
+                enabled = enabled,
+                colors = colors,
+            ) {
+                CompositionLocalProvider(
+                    LocalContentColor provides if (enabled) colors.contentColor else colors.disabledContentColor,
+                ) {
+                    content()
+                }
+            }
+        }
     }
 }
 

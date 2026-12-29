@@ -5,6 +5,7 @@
 
 package io.github.xiaotong6666.uihelper.chrome
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -96,7 +97,12 @@ internal fun MiuixGlassTopBar(
     }
     val hasExpandedLeading = scrollBehavior != null && expandedLeadingContent != null
     // Keep the native bar in the same composition slot when a page gains or loses a brand row.
-    Box(modifier = modifier, propagateMinConstraints = true) {
+    val barModifier = if (scrollBehavior == null) {
+        modifier.background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surface)
+    } else {
+        modifier
+    }
+    Box(modifier = barModifier, propagateMinConstraints = true) {
         if (expandedBackdropEnabled && backdrop != null && scrollBehavior != null) {
             MiuixExpandedHeaderBackdrop(backdrop, scrollBehavior, Modifier.matchParentSize())
         }

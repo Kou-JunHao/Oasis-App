@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +37,7 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveLabelChip
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSingleChoiceButtonGroup
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.AppTextField
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
@@ -42,9 +46,9 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
-import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
 import uno.skkk.oasis.data.OasisDevice
 import uno.skkk.oasis.data.OasisUiState
+import uno.skkk.oasis.data.visibleDevices
 
 @Composable
 fun DevicesScreen(
@@ -56,9 +60,39 @@ fun DevicesScreen(
     onStop: (OasisDevice) -> Unit,
     onOpenDevice: (OasisDevice) -> Unit,
     onAddDevice: (String) -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onSelectGroup: (String) -> Unit,
+    onCreateGroup: (String) -> Boolean,
+    onRenameGroup: (String, String) -> Boolean,
+    onDeleteGroup: (String) -> Unit,
+    onClearGroupMessage: () -> Unit,
+    onSetNote: (OasisDevice, String) -> Unit,
+    onTogglePin: (OasisDevice) -> Unit,
+    onAssignGroup: (OasisDevice, String) -> Unit,
+    onRemoveDevice: (OasisDevice) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var draftId by remember { mutableStateOf("") }
+    var showGroupManager by remember { mutableStateOf(false) }
+    var actionDevice by remember { mutableStateOf<OasisDevice?>(null) }
+    var noteDevice by remember { mutableStateOf<OasisDevice?>(null) }
+    var moveDevice by remember { mutableStateOf<OasisDevice?>(null) }
+    var removeDevice by remember { mutableStateOf<OasisDevice?>(null) }
+
+    val visible = remember(
+        state.devices,
+        state.deviceNotes,
+        state.pinnedDeviceIds,
+        state.activeGroupId,
+        state.deviceGroupMap,
+        state.deviceGroups,
+        state.deviceSearchQuery,
+    ) {
+        state.visibleDevices()
+    }
+    val groupIds = remember(state.deviceGroups) { listOf("all") + state.deviceGroups.map { it.id } }
+    val groupLabels = remember(state.deviceGroups) { listOf("全部") + state.deviceGroups.map { it.name } }
+    val selectedGroupIndex = groupIds.indexOf(state.activeGroupId).coerceAtLeast(0)
 
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
@@ -70,22 +104,37 @@ fun DevicesScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val online = state.devices.count { it.online == true }
-                val running = state.devices.count { it.running == true }
+                val online = visible.count { it.online == true }
+                val running = visible.count { it.running == true }
                 AdaptiveText(
                     text = if (state.loading && state.devices.isEmpty()) {
                         "正在加载…"
                     } else {
-                        "${state.devices.size} 台 · 在线 $online · 运行中 $running"
+                        "${visible.size} 台 · 在线 $online · 运行中 $running"
                     },
                     modifier = Modifier.weight(1f),
-                    style = adaptiveTitleStyle(MaterialTheme.typography.titleMedium),
+                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
                     color = adaptiveOnSurfaceColor(),
                 )
                 if (state.loading || state.refreshing) {
                     AdaptiveCircularProgressIndicator(modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(8.dp))
                 }
-                Spacer(Modifier.width(8.dp))
+                AdaptiveFilledIconButton(
+                    onClick = {
+                        onClearGroupMessage()
+                        showGroupManager = true
+                    },
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    AdaptiveIcon(
+                        imageVector = Icons.Rounded.Folder,
+                        contentDescription = "分组管理",
+                        modifier = Modifier.size(20.dp),
+                        tint = adaptiveOnSurfaceColor(),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
                 AdaptiveFilledIconButton(
                     onClick = {
                         draftId = ""
@@ -102,6 +151,20 @@ fun DevicesScreen(
                 }
             }
         }
+
+        AppTextField(
+            value = state.deviceSearchQuery,
+            onValueChange = onSearchQueryChange,
+            label = "搜索",
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+
+        AdaptiveSingleChoiceButtonGroup(
+            labels = groupLabels,
+            selectedIndex = selectedGroupIndex,
+            onSelectedIndexChange = { index -> groupIds.getOrNull(index)?.let(onSelectGroup) },
+        )
 
         if (state.error != null) {
             InfoBanner(message = state.error, onClick = onRefresh)
@@ -142,14 +205,30 @@ fun DevicesScreen(
             }
         }
 
-        state.devices.forEach { device ->
+        if (!state.loading && state.devices.isNotEmpty() && visible.isEmpty()) {
+            AdaptiveCardSurface(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(20.dp),
+            ) {
+                AdaptiveText(
+                    text = "没有匹配的设备",
+                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                    color = adaptiveOnSurfaceColor(),
+                )
+            }
+        }
+
+        visible.forEach { device ->
             DeviceCard(
                 device = device,
+                note = state.deviceNotes[device.id].orEmpty(),
+                isPinned = device.id in state.pinnedDeviceIds,
                 isBusy = state.busyDeviceId == device.id,
                 busyAny = state.busyDeviceId != null,
                 onStart = { onStart(device) },
                 onStop = { onStop(device) },
                 onOpen = { onOpenDevice(device) },
+                onMore = { actionDevice = device },
             )
         }
     }
@@ -208,16 +287,96 @@ fun DevicesScreen(
             }
         }
     }
+
+    actionDevice?.let { device ->
+        DeviceActionsDialog(
+            device = device,
+            note = state.deviceNotes[device.id].orEmpty(),
+            isPinned = device.id in state.pinnedDeviceIds,
+            onDismiss = { actionDevice = null },
+            onEditNote = {
+                actionDevice = null
+                noteDevice = device
+            },
+            onTogglePin = {
+                actionDevice = null
+                onTogglePin(device)
+            },
+            onMoveGroup = {
+                actionDevice = null
+                moveDevice = device
+            },
+            onRemove = {
+                actionDevice = null
+                removeDevice = device
+            },
+        )
+    }
+
+    noteDevice?.let { device ->
+        DeviceNoteDialog(
+            device = device,
+            initialNote = state.deviceNotes[device.id].orEmpty(),
+            onDismiss = { noteDevice = null },
+            onSave = { note ->
+                noteDevice = null
+                onSetNote(device, note)
+            },
+        )
+    }
+
+    moveDevice?.let { device ->
+        MoveGroupDialog(
+            device = device,
+            groups = state.deviceGroups,
+            currentGroupId = state.deviceGroupMap[device.id] ?: "default",
+            onDismiss = { moveDevice = null },
+            onSelect = { groupId ->
+                moveDevice = null
+                onAssignGroup(device, groupId)
+            },
+        )
+    }
+
+    removeDevice?.let { device ->
+        ConfirmRemoveDeviceDialog(
+            device = device,
+            note = state.deviceNotes[device.id].orEmpty(),
+            onDismiss = { removeDevice = null },
+            onConfirm = {
+                removeDevice = null
+                onRemoveDevice(device)
+            },
+        )
+    }
+
+    if (showGroupManager) {
+        DeviceGroupManagerDialog(
+            groups = state.deviceGroups,
+            message = state.groupMessage,
+            onDismiss = {
+                showGroupManager = false
+                onClearGroupMessage()
+            },
+            onCreate = onCreateGroup,
+            onRename = onRenameGroup,
+            onDelete = onDeleteGroup,
+            onClearMessage = onClearGroupMessage,
+        )
+    }
 }
 
 @Composable
 private fun DeviceCard(
     device: OasisDevice,
+    note: String,
+    isPinned: Boolean,
     isBusy: Boolean,
     busyAny: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpen: () -> Unit,
+    onMore: () -> Unit,
 ) {
     val running = device.running
     val online = device.online
@@ -237,10 +396,11 @@ private fun DeviceCard(
     }
     val knownStatus = running != null && online != null
     val endpoint = device.endpointName.ifBlank { device.endpointId }.ifBlank { "未绑定端点" }
-    val meta = listOf(endpoint, device.address)
-        .filter { it.isNotBlank() }
-        .distinct()
-        .joinToString(" · ")
+    val meta = listOf(
+        if (note.isNotBlank()) device.name else "",
+        endpoint,
+        device.address,
+    ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
 
     AdaptiveCardSurface(
         modifier = Modifier
@@ -251,16 +411,29 @@ private fun DeviceCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                AdaptiveText(
-                    text = device.name.ifBlank { "未命名设备" },
-                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                    color = adaptiveOnSurfaceColor(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (isPinned) {
+                        AdaptiveIcon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = "已置顶",
+                            modifier = Modifier.size(16.dp),
+                            tint = adaptivePrimaryColor(),
+                        )
+                    }
+                    AdaptiveText(
+                        text = note.ifBlank { device.name.ifBlank { "未命名设备" } },
+                        style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
+                        color = adaptiveOnSurfaceColor(),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (meta.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     AdaptiveText(
@@ -272,10 +445,26 @@ private fun DeviceCard(
                     )
                 }
             }
-            AdaptiveLabelChip(
-                label = statusText,
-                contentColor = statusColor,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                AdaptiveLabelChip(
+                    label = statusText,
+                    contentColor = statusColor,
+                )
+                AdaptiveFilledIconButton(
+                    onClick = onMore,
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    AdaptiveIcon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "设备操作",
+                        modifier = Modifier.size(18.dp),
+                        tint = adaptiveSecondaryTextColor(),
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(12.dp))

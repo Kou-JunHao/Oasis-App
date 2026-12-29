@@ -39,6 +39,7 @@ import uno.skkk.oasis.ui.screens.DisclaimerBody
 import uno.skkk.oasis.ui.screens.DisclaimerGate
 import uno.skkk.oasis.ui.screens.LicensesBody
 import uno.skkk.oasis.ui.screens.ScoreRecordsScreen
+import uno.skkk.oasis.ui.screens.UpdateDialog
 import uno.skkk.oasis.ui.screens.DevicesScreen
 import uno.skkk.oasis.ui.screens.LoginScreen
 import uno.skkk.oasis.ui.screens.OrdersScreen
@@ -65,6 +66,7 @@ fun OasisApp() {
     var detailDevice by remember { mutableStateOf<OasisDevice?>(null) }
     var compliancePage by remember { mutableStateOf<String?>(null) }
     var showScoreRecords by remember { mutableStateOf(false) }
+    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var disclaimerAccepted by remember { mutableStateOf(prefs.getBoolean("disclaimer_accepted", false)) }
     LaunchedEffect(state.tokenPresent) {
         if (!state.tokenPresent) {
@@ -114,6 +116,20 @@ fun OasisApp() {
                     )
                     return@Box
                 }
+                val updateInfo = state.updateInfo
+                if (updateInfo != null) {
+                    UpdateDialog(
+                        info = updateInfo,
+                        downloading = state.updateDownloading,
+                        error = state.updateDownloadError,
+                        onDismiss = viewModel::dismissUpdate,
+                        onDownload = viewModel::downloadUpdate,
+                        onOpenRelease = {
+                            viewModel.dismissUpdate()
+                            if (updateInfo.htmlUrl.isNotBlank()) uriHandler.openUri(updateInfo.htmlUrl)
+                        },
+                    )
+                }
                 if (!state.tokenPresent) {
                     LoginScreen(
                         state = loginState,
@@ -157,7 +173,6 @@ fun OasisApp() {
                     return@Box
                 }
 
-                var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
                 val items = remember(viewModel) {
                     listOf(
                         NavigationShellItem(
@@ -215,6 +230,18 @@ fun OasisApp() {
                             onStop = viewModel::stopDevice,
                             onOpenDevice = { detailDevice = it },
                             onAddDevice = viewModel::addDevice,
+                            onSearchQueryChange = viewModel::setDeviceSearchQuery,
+                            onSelectGroup = viewModel::setActiveGroup,
+                            onCreateGroup = viewModel::createGroup,
+                            onRenameGroup = viewModel::renameGroup,
+                            onDeleteGroup = viewModel::deleteGroup,
+                            onClearGroupMessage = viewModel::clearGroupMessage,
+                            onSetNote = { device, note -> viewModel.setDeviceNote(device.id, note) },
+                            onTogglePin = { device -> viewModel.togglePinDevice(device.id) },
+                            onAssignGroup = { device, groupId ->
+                                viewModel.assignDeviceToGroup(device.id, groupId)
+                            },
+                            onRemoveDevice = viewModel::removeDevice,
                         )
                         1 -> WalletScreen(
                             state = state,
@@ -252,6 +279,12 @@ fun OasisApp() {
                             },
                             onOpenLicenses = { compliancePage = "licenses" },
                             onOpenDisclaimer = { compliancePage = "disclaimer" },
+                            autoCheckUpdate = state.autoCheckUpdate,
+                            updateChecking = state.updateChecking,
+                            updateMessage = state.updateMessage,
+                            onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
+                            onCheckUpdate = { viewModel.checkUpdate(manual = true) },
+                            onClearUpdateMessage = viewModel::clearUpdateMessage,
                         )
                     }
                 }
