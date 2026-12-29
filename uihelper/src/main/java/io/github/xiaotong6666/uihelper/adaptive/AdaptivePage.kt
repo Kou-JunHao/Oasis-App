@@ -33,6 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.xiaotong6666.uihelper.chrome.AdaptiveGlasmioLargeTitle
+import io.github.xiaotong6666.uihelper.chrome.BindAdaptivePageScroll
+import io.github.xiaotong6666.uihelper.chrome.hasAdaptiveGlasmioLargeTitle
 import io.github.xiaotong6666.uihelper.mode.LocalContentSpacingConfig
 import io.github.xiaotong6666.uihelper.mode.LocalInteractionConfig
 import io.github.xiaotong6666.uihelper.mode.LocalUiMode
@@ -74,6 +77,9 @@ fun AdaptiveScrollColumn(
 ) {
     val scrollState = rememberScrollState()
     val scrollFeedbackModifier = Modifier.adaptiveVerticalScrollFeedback()
+    if (LocalUiMode.current == UiMode.Glasmio) {
+        BindAdaptivePageScroll(scrollState)
+    }
 
     Column(
         modifier = Modifier
@@ -84,8 +90,12 @@ fun AdaptiveScrollColumn(
             .padding(contentPadding)
             .padding(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
-        content = content,
-    )
+    ) {
+        if (LocalUiMode.current == UiMode.Glasmio && hasAdaptiveGlasmioLargeTitle()) {
+            AdaptiveGlasmioLargeTitle()
+        }
+        content()
+    }
 }
 
 @Composable
