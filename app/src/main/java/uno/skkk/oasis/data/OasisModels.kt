@@ -19,6 +19,34 @@ data class OasisDevice(
     val running: Boolean? = null,
 )
 
+data class OasisDeviceGene(
+    val totalOut: Double = 0.0,
+    val status: Int = 99,
+    val mode: Int = 0,
+    val velocity: Double = 0.0,
+    val pulse: Int = 0,
+    val error: Int = 0,
+    val offCount: Int = 0,
+) {
+    val running: Boolean get() = status != 99
+    val hasError: Boolean get() = error != 0
+}
+
+data class OasisDeviceSub(
+    val out: Double = 0.0,
+    val status: Int = 0,
+) {
+    val active: Boolean get() = status != 0
+}
+
+data class OasisDeviceRuntime(
+    val id: String = "",
+    val online: Boolean = false,
+    val gene: OasisDeviceGene? = null,
+    val subs: List<OasisDeviceSub> = emptyList(),
+    val prepay: Boolean = false,
+)
+
 data class ScoreMission(
     val refId: String,
     val name: String,
@@ -51,7 +79,23 @@ data class OasisOrder(
     val status: Int = 0,
 )
 
+data class OasisScoreSubmitResult(
+    val success: Boolean,
+    val message: String,
+    val gained: Int = 0,
+)
+
+data class OasisScoreRecord(
+    val title: String,
+    val score: Int,
+    val ctime: Long,
+    val type: Int = 0,
+)
+
 data class OasisWallet(
+    val id: String = "",
+    val name: String = "",
+    val endpointId: String = "",
     val total: Double = 0.0,
     val cash: Double = 0.0,
     val gift: Double = 0.0,
@@ -69,4 +113,25 @@ data class OasisUiState(
     val score: OasisScore? = null,
     val orders: List<OasisOrder> = emptyList(),
     val wallet: OasisWallet? = null,
+    val wallets: List<OasisWallet> = emptyList(),
+    val scoreBusy: Boolean = false,
+    val scoreMessage: String? = null,
+    val deviceListBusy: Boolean = false,
+    val scoreRecords: List<OasisScoreRecord> = emptyList(),
+    val recordsLoading: Boolean = false,
+    val recordsError: String? = null,
+)
+
+data class OasisLoginState(
+    val phone: String = "",
+    val captchaCode: String = "",
+    val smsCode: String = "",
+    val captchaBytes: ByteArray? = null,
+    val captchaS: Double = 0.5,
+    val captchaLoading: Boolean = false,
+    val sendingSms: Boolean = false,
+    val loggingIn: Boolean = false,
+    val smsCountdown: Int = 0,
+    val error: String? = null,
+    val notice: String? = null,
 )

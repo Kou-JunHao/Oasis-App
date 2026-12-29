@@ -23,6 +23,25 @@ class OasisSession(context: Context) {
         return OasisUser(id = id, name = name, phone = phone, avatar = avatar)
     }
 
+    fun saveLogin(token: String, uid: String, phone: String) {
+        prefs.edit()
+            .putString("token", token)
+            .putString("user_id", uid)
+            .putString("user_phone", phone)
+            .putString("user_name", phone)
+            .apply()
+    }
+
+    fun saveProfile(user: OasisUser) {
+        if (token == null) return
+        prefs.edit()
+            .putString("user_id", user.id.ifBlank { prefs.getString("user_id", "").orEmpty() })
+            .putString("user_name", user.name)
+            .putString("user_phone", user.phone.ifBlank { prefs.getString("user_phone", "").orEmpty() })
+            .putString("user_avatar", user.avatar)
+            .apply()
+    }
+
     fun clear() {
         prefs.edit().clear().apply()
     }
