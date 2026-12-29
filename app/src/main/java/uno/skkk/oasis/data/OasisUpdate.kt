@@ -20,8 +20,9 @@ data class OasisUpdateInfo(
 )
 
 object OasisUpdateChecker {
-    const val API_URL = "https://api.github.com/repos/Kou-JunHao/Oasis-App/releases/latest"
-    const val RELEASES_URL = "https://github.com/Kou-JunHao/Oasis-App/releases/latest"
+    const val REPO_PATH = "Kou-JunHao/Oasis-App"
+    const val API_URL = "https://api.github.com/repos/$REPO_PATH/releases/latest"
+    const val RELEASES_URL = "https://github.com/$REPO_PATH/releases/latest"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -67,18 +68,64 @@ object OasisUpdateChecker {
         return apks.first().second
     }
 
+    fun apiUrlFor(mirror: OasisGitHubMirror): String =
+        "${mirror.apiBase.trimEnd('/')}/repos/$REPO_PATH/releases/latest"
+
+    /** 非官方镜像下载 APK 时把 github.com 资产地址改写为镜像的 rawBase。 */
+    fun rewriteAssetUrlForMirror(url: String, mirror: OasisGitHubMirror): String {
+        val normalized = url.trim()
+        val rawBase = mirror.rawBase.trimEnd('/')
+        if (normalized.isEmpty() || rawBase == OasisGitHubMirror.OFFICIAL_RAW) return normalized
+        val githubPrefix = "${OasisGitHubMirror.OFFICIAL_RAW}/"
+        return if (normalized.startsWith(githubPrefix)) {
+            "$rawBase/${normalized.removePrefix(githubPrefix)}"
+        } else {
+            normalized
+        }
+    }
+
+    fun releasePageUrlForMirror(mirror: OasisGitHubMirror, fallbackHtmlUrl: String): String {
+        val rawBase = mirror.rawBase.trimEnd('/')
+        return if (rawBase == OasisGitHubMirror.OFFICIAL_RAW) {
+            fallbackHtmlUrl.trim().ifBlank { RELEASES_URL }
+        } else {
+            "$rawBase/$REPO_PATH/releases/latest"
+        }
+    }
+
     fun check(
         currentVersion: String = BuildConfig.VERSION_NAME,
         abis: List<String> = Build.SUPPORTED_ABIS.toList(),
+        selectedMirror: OasisGitHubMirror = OasisMirrorStore.presets.first(),
+        allMirrors: List<OasisGitHubMirror> = OasisMirrorStore.presets,
+    ): OasisUpdateInfo? {
+        val candidates = (listOf(selectedMirror) + allMirrors + OasisMirrorStore.presets)
+            .filter { it.apiBase.isNotBlank() }
+            .distinctBy { it.apiBase.trimEnd('/') }
+        var lastError: Throwable? = null
+        for (mirror in candidates) {
+            try {
+                return checkWithMirror(currentVersion, abis, mirror)
+            } catch (error: Throwable) {
+                lastError = error
+            }
+        }
+        throw OasisApiException("更新检查失败：${lastError?.message ?: "网络错误"}")
+    }
+
+    private fun checkWithMirror(
+        currentVersion: String,
+        abis: List<String>,
+        mirror: OasisGitHubMirror,
     ): OasisUpdateInfo? {
         val request = Request.Builder()
-            .url(API_URL)
+            .url(apiUrlFor(mirror))
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "Oasis-Android")
             .get()
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw OasisApiException("GitHub HTTP ${response.code}")
+            if (!response.isSuccessful) throw OasisApiException("${mirror.name} HTTP ${response.code}")
             val text = response.body?.string().orEmpty()
             val root = try {
                 JsonParser.parseString(text).asJsonObject
@@ -92,15 +139,22 @@ object OasisUpdateChecker {
             val assets = root.get("assets").asArr()?.mapNotNull { element ->
                 val obj = element.asObj() ?: return@mapNotNull null
                 val name = obj.get("name").asStr().trim()
-                val url = obj.get("browser_download_url").asStr().trim()
+                val url = rewriteAssetUrlForMirror(
+                    obj.get("browser_download_url").asStr().trim(),
+                    mirror,
+                )
                 if (name.isNotBlank() && url.isNotBlank()) name to url else null
             }.orEmpty()
 
+            val htmlUrl = releasePageUrlForMirror(
+                mirror = mirror,
+                fallbackHtmlUrl = root.get("html_url").asStr().trim(),
+            )
             return OasisUpdateInfo(
                 tagName = tag,
                 title = root.get("name").asStr().trim(),
                 notes = root.get("body").asStr(),
-                htmlUrl = root.get("html_url").asStr().trim().ifBlank { RELEASES_URL },
+                htmlUrl = htmlUrl,
                 downloadUrl = chooseApkAsset(assets, abis).orEmpty(),
                 publishedAt = root.get("published_at").asStr().trim(),
             )

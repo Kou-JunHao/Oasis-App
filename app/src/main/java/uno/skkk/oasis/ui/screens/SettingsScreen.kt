@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
@@ -19,8 +20,12 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
@@ -35,6 +40,7 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.mode.UiMode
 import uno.skkk.oasis.BuildConfig
 import uno.skkk.oasis.data.OasisUiState
+import uno.skkk.oasis.data.OasisMirrorStore
 import uno.skkk.oasis.ui.theme.OasisAppearance
 import uno.skkk.oasis.ui.theme.OasisMiuixStyle
 import uno.skkk.oasis.ui.theme.availableOasisStyles
@@ -71,6 +77,9 @@ fun SettingsScreen(
     val styleLabels = remember(styles) { styles.map { it.oasisStyleLabel } }
     val selectedStyleIndex = styles.indexOf(appearance.style).coerceAtLeast(0)
     val user = state.user
+    val context = LocalContext.current
+    var selectedMirrorName by remember { mutableStateOf(OasisMirrorStore.selectedMirror(context).name) }
+    var showMirrorDialog by remember { mutableStateOf(false) }
 
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
@@ -170,6 +179,14 @@ fun SettingsScreen(
                         description = "",
                         icon = Icons.Rounded.Update,
                         onCheckedChange = onAutoCheckUpdateChange,
+                    )
+                }
+                item(key = "github_mirror") {
+                    NativeSettingsNavigationItem(
+                        title = "GitHub 镜像源",
+                        description = selectedMirrorName,
+                        icon = Icons.Rounded.Cloud,
+                        onClick = { showMirrorDialog = true },
                     )
                 }
                 item(key = "check_update") {
@@ -297,5 +314,14 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    if (showMirrorDialog) {
+        GitHubMirrorDialog(
+            onDismiss = {
+                showMirrorDialog = false
+                selectedMirrorName = OasisMirrorStore.selectedMirror(context).name
+            },
+        )
     }
 }

@@ -32,6 +32,7 @@ import uno.skkk.oasis.data.OasisSession
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisUser
 import uno.skkk.oasis.data.OasisUpdateChecker
+import uno.skkk.oasis.data.OasisMirrorStore
 import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
 import java.time.LocalDate
@@ -586,7 +587,17 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         if (_state.value.updateChecking) return
         _state.update { it.copy(updateChecking = true, updateMessage = null, updateDownloadError = null) }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { OasisUpdateChecker.check() } }
+            val appContext = getApplication<Application>()
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val mirrors = OasisMirrorStore.allMirrors(appContext)
+                    val selectedMirror = OasisMirrorStore.selectedMirror(appContext)
+                    OasisUpdateChecker.check(
+                        selectedMirror = selectedMirror,
+                        allMirrors = mirrors,
+                    )
+                }
+            }
             val info = result.getOrNull()
             _state.update {
                 it.copy(

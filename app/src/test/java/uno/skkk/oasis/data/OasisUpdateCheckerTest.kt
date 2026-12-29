@@ -39,4 +39,79 @@ class OasisUpdateCheckerTest {
             ),
         )
     }
+
+    @Test
+    fun mirrorBuildsApiAndRewritesAssetUrls() {
+        val official = OasisMirrorStore.presets.first()
+        assertEquals(
+            "https://api.github.com/repos/Kou-JunHao/Oasis-App/releases/latest",
+            OasisUpdateChecker.apiUrlFor(official),
+        )
+        val asset = "https://github.com/Kou-JunHao/Oasis-App/releases/download/v2.1.2/app-x86_64-release.apk"
+        assertEquals(asset, OasisUpdateChecker.rewriteAssetUrlForMirror(asset, official))
+
+        val mirror = OasisMirrorStore.presets[1]
+        assertEquals(
+            "https://gh-proxy.org/https://api.github.com/repos/Kou-JunHao/Oasis-App/releases/latest",
+            OasisUpdateChecker.apiUrlFor(mirror),
+        )
+        assertEquals(
+            "https://gh-proxy.org/https://github.com/Kou-JunHao/Oasis-App/releases/download/v2.1.2/app-x86_64-release.apk",
+            OasisUpdateChecker.rewriteAssetUrlForMirror(
+                "https://github.com/Kou-JunHao/Oasis-App/releases/download/v2.1.2/app-x86_64-release.apk",
+                mirror,
+            ),
+        )
+        assertEquals(
+            "https://gh-proxy.org/https://github.com/Kou-JunHao/Oasis-App/releases/latest",
+            OasisUpdateChecker.releasePageUrlForMirror(
+                mirror,
+                "https://github.com/Kou-JunHao/Oasis-App/releases/tag/v2.1.2",
+            ),
+        )
+        assertEquals(
+            "https://example.com/asset.apk",
+            OasisUpdateChecker.rewriteAssetUrlForMirror("https://example.com/asset.apk", mirror),
+        )
+        assertEquals(
+            "https://github.com/Kou-JunHao/Oasis-App/releases/tag/v2.1.2",
+            OasisUpdateChecker.releasePageUrlForMirror(
+                official,
+                "https://github.com/Kou-JunHao/Oasis-App/releases/tag/v2.1.2",
+            ),
+        )
+    }
+
+    @Test
+    fun customMirrorEncodingRoundTripsAndRejectsInvalidData() {
+        val mirror = OasisGitHubMirror(
+            name = "我的镜像",
+            apiBase = "https://mirror.example.com/https://api.github.com/",
+            rawBase = "https://mirror.example.com/https://github.com/",
+            description = "自建加速",
+        )
+        val encoded = OasisMirrorStore.encodeCustom(mirror)
+        val decoded = OasisMirrorStore.decodeCustom(encoded)
+        assertEquals("我的镜像", decoded?.name)
+        assertEquals("https://mirror.example.com/https://api.github.com", decoded?.apiBase)
+        assertEquals("https://mirror.example.com/https://github.com", decoded?.rawBase)
+        assertEquals("自建加速", decoded?.description)
+
+        assertEquals(null, OasisMirrorStore.decodeCustom("bad"))
+        assertEquals(null, OasisMirrorStore.decodeCustom("name|||ftp://bad|||https://github.com"))
+        assertTrue(OasisMirrorStore.isValidMirrorUrl("https://gh-proxy.org/https://api.github.com"))
+        assertFalse(OasisMirrorStore.isValidMirrorUrl("ftp://example.com"))
+        assertEquals(
+            listOf("a|||b|||c", "d|||e|||f"),
+            OasisMirrorStore.parseStoredCustom("[\"a|||b|||c\",\"d|||e|||f\"]"),
+        )
+    }
+
+    @Test
+    fun selectedMirrorIndexAdjustsAfterRemoval() {
+        assertEquals(0, OasisMirrorStore.adjustIndexAfterRemoval(2, 2, 3))
+        assertEquals(2, OasisMirrorStore.adjustIndexAfterRemoval(3, 1, 3))
+        assertEquals(1, OasisMirrorStore.adjustIndexAfterRemoval(1, 3, 3))
+        assertEquals(0, OasisMirrorStore.adjustIndexAfterRemoval(5, 1, 0))
+    }
 }
