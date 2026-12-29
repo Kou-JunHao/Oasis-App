@@ -692,6 +692,8 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             deviceGroupMap = local.groupMap,
             deviceNotes = local.notes,
             pinnedDeviceIds = local.pinnedIds,
+            walletOrder = prefs.getString("wallet_order", "").orEmpty()
+                .split('\u001F').filter { it.isNotBlank() },
         )
         _loginState.value = OasisLoginState()
         refreshCaptcha()
