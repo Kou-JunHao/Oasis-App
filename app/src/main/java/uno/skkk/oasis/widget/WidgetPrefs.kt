@@ -3,6 +3,7 @@ package uno.skkk.oasis.widget
 import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
+import uno.skkk.oasis.data.OasisWaterEstimate
 
 /**
  * 原生小部件 / 快捷设置磁贴 / 接水监测服务读取 Compose 侧状态。
@@ -33,8 +34,8 @@ object WidgetPrefs {
     private const val KEY_ESTIMATE_AMOUNT = "water_estimate_amount_yuan"
     private const val KEY_ESTIMATE_VOLUME = "water_estimate_volume_ml"
 
-    private const val DEFAULT_AMOUNT_YUAN = 0.16
-    private const val DEFAULT_VOLUME_ML = 500.0
+    private const val DEFAULT_AMOUNT_YUAN = OasisWaterEstimate.DEFAULT_AMOUNT_YUAN
+    private const val DEFAULT_VOLUME_ML = OasisWaterEstimate.DEFAULT_VOLUME_ML
 
     /**
      * 旧 Flutter shared_preferences 插件保存 double 时使用的前缀。
@@ -159,10 +160,32 @@ object WidgetPrefs {
      * 兼容 Float、Long 与字符串（含旧 Flutter 的 double 前缀），非法值回退到 500 ml / 0.16 元。
      */
     fun millilitresPerYuan(context: Context): Double {
+        return estimateSettings(context).millilitresPerYuan()
+    }
+
+    /** 读取完整用水估算设置；缺失或非法项回退到默认值，保留显示开关。 */
+    fun estimateSettings(context: Context): OasisWaterEstimate {
         val p = prefs(context)
+        val visible = estimateVisible(context)
         val amount = readDouble(p, KEY_ESTIMATE_AMOUNT, DEFAULT_AMOUNT_YUAN)
         val volume = readDouble(p, KEY_ESTIMATE_VOLUME, DEFAULT_VOLUME_ML)
-        val ratio = volume / amount
-        return ratio.takeIf { it.isFinite() && it > 0 } ?: (DEFAULT_VOLUME_ML / DEFAULT_AMOUNT_YUAN)
+        return OasisWaterEstimate(
+            visible = visible,
+            amountYuan = amount,
+            volumeMl = volume,
+        ).takeIf { it.isValid }
+            ?: OasisWaterEstimate(visible = visible)
+    }
+
+    /** 保存用水估算设置；非法值直接拒绝，不写入 SharedPreferences。 */
+    fun saveEstimateSettings(context: Context, estimate: OasisWaterEstimate): Boolean {
+        if (!estimate.isValid) return false
+        prefs(context).edit()
+            .putBoolean(KEY_ESTIMATE_VISIBLE, estimate.visible)
+            .putString(KEY_ESTIMATE_AMOUNT, estimate.amountYuan.toString())
+            .putString(KEY_ESTIMATE_VOLUME, estimate.volumeMl.toString())
+            .apply()
+        refreshWidgets(context)
+        return true
     }
 }
