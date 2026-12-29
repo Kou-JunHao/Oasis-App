@@ -6,7 +6,8 @@ group = "io.github.xiaotong6666.uihelper"
 version = providers.gradleProperty("uihelper.glasmio.pluginVersion").getOrElse("0.1.0")
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(17))
+        // Oasis build hosts provide JDK 21; the plugin still targets the same Gradle API.
+        languageVersion.set(JavaLanguageVersion.of(21))
     }
 }
 dependencies {
