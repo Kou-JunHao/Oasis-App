@@ -1,0 +1,172 @@
+package uno.skkk.oasis.ui
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.xiaotong6666.uihelper.chrome.AdaptiveNavigationShell
+import io.github.xiaotong6666.uihelper.chrome.NavigationShellAction
+import io.github.xiaotong6666.uihelper.chrome.NavigationShellItem
+import io.github.xiaotong6666.uihelper.chrome.NavigationShellTopBarMode
+import io.github.xiaotong6666.uihelper.mode.LocalMiuixVisualStyle
+import io.github.xiaotong6666.uihelper.mode.MiuixVisualStyle
+import uno.skkk.oasis.ui.screens.DevicesScreen
+import uno.skkk.oasis.ui.screens.LoginRequiredScreen
+import uno.skkk.oasis.ui.screens.OrdersScreen
+import uno.skkk.oasis.ui.screens.SettingsScreen
+import uno.skkk.oasis.ui.screens.WalletScreen
+import uno.skkk.oasis.ui.theme.FluentCoolMicaState
+import uno.skkk.oasis.ui.theme.LocalFluentCoolMicaState
+import uno.skkk.oasis.ui.theme.OasisAppearanceStore
+import uno.skkk.oasis.ui.theme.OasisMiuixStyle
+import uno.skkk.oasis.ui.theme.OasisTheme
+import uno.skkk.oasis.ui.theme.OasisThemeTokens
+
+@Composable
+fun OasisApp() {
+    val context = LocalContext.current
+    val application = context.applicationContext as Application
+    val appearanceStore = remember(application) { OasisAppearanceStore(application) }
+    val appearance by appearanceStore.state.collectAsStateWithLifecycle()
+    val viewModel: OasisViewModel = viewModel(factory = OasisViewModel.Factory(application))
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    val darkTheme = when (appearance.darkMode) {
+        1 -> false
+        2 -> true
+        else -> isSystemInDarkTheme()
+    }
+    val visualStyle = if (appearance.miuixStyle == OasisMiuixStyle.Os3) {
+        MiuixVisualStyle.Os3
+    } else {
+        MiuixVisualStyle.Os4
+    }
+
+    CompositionLocalProvider(
+        LocalMiuixVisualStyle provides visualStyle,
+        LocalFluentCoolMicaState provides FluentCoolMicaState(
+            enabled = appearance.fluentCoolMica,
+            onEnabledChange = appearanceStore::setFluentCoolMica,
+        ),
+    ) {
+        OasisTheme(
+            darkTheme = darkTheme,
+            uiMode = appearance.style,
+            dynamicColor = appearance.dynamicColor,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(OasisThemeTokens.palette.groupedBackground),
+            ) {
+                if (!state.tokenPresent) {
+                    LoginRequiredScreen(onReloadSession = viewModel::reloadSession)
+                    return@Box
+                }
+
+                var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+                val items = remember(viewModel) {
+                    listOf(
+                        NavigationShellItem(
+                            title = "设备",
+                            icon = Icons.Rounded.Devices,
+                            topBarTitle = "设备",
+                            action = NavigationShellAction(
+                                icon = Icons.Rounded.Refresh,
+                                contentDescription = "刷新",
+                                onClick = { viewModel.refresh() },
+                            ),
+                        ),
+                        NavigationShellItem(
+                            title = "钱包",
+                            icon = Icons.Rounded.AccountBalanceWallet,
+                            topBarTitle = "钱包",
+                            action = NavigationShellAction(
+                                icon = Icons.Rounded.Refresh,
+                                contentDescription = "刷新",
+                                onClick = { viewModel.refresh() },
+                            ),
+                        ),
+                        NavigationShellItem(
+                            title = "订单",
+                            icon = Icons.Rounded.ReceiptLong,
+                            topBarTitle = "订单",
+                            action = NavigationShellAction(
+                                icon = Icons.Rounded.Refresh,
+                                contentDescription = "刷新",
+                                onClick = { viewModel.refresh() },
+                            ),
+                        ),
+                        NavigationShellItem(
+                            title = "设置",
+                            icon = Icons.Rounded.Settings,
+                            topBarTitle = "设置",
+                        ),
+                    )
+                }
+
+                AdaptiveNavigationShell(
+                    items = items,
+                    selectedIndex = selectedIndex,
+                    onSelectedIndexChange = { selectedIndex = it },
+                    topBarMode = NavigationShellTopBarMode.Collapsed,
+                    modifier = Modifier.fillMaxSize(),
+                ) { pageIndex, contentPadding, _, pageModifier ->
+                    when (pageIndex) {
+                        0 -> DevicesScreen(
+                            state = state,
+                            contentPadding = contentPadding,
+                            pageModifier = pageModifier,
+                            onRefresh = viewModel::refresh,
+                            onStart = viewModel::startDevice,
+                            onStop = viewModel::stopDevice,
+                        )
+                        1 -> WalletScreen(
+                            state = state,
+                            contentPadding = contentPadding,
+                            pageModifier = pageModifier,
+                            onRefresh = viewModel::refresh,
+                        )
+                        2 -> OrdersScreen(
+                            state = state,
+                            contentPadding = contentPadding,
+                            pageModifier = pageModifier,
+                            onRefresh = viewModel::refresh,
+                        )
+                        3 -> SettingsScreen(
+                            state = state,
+                            appearance = appearance,
+                            contentPadding = contentPadding,
+                            pageModifier = pageModifier,
+                            onStyleChange = appearanceStore::setStyle,
+                            onDarkModeChange = appearanceStore::setDarkMode,
+                            onDynamicColorChange = appearanceStore::setDynamicColor,
+                            onFluentCoolMicaChange = appearanceStore::setFluentCoolMica,
+                            onMiuixStyleChange = appearanceStore::setMiuixStyle,
+                            onReloadSession = viewModel::reloadSession,
+                            onLogout = viewModel::logout,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
