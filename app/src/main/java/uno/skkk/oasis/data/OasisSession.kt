@@ -43,6 +43,13 @@ class OasisSession(context: Context) {
     }
 
     fun clear() {
-        prefs.edit().clear().apply()
+        // 只清除登录态，保留免责声明确认、更新开关与本地设备分组/备注/置顶。
+        prefs.edit()
+            .remove("token")
+            .remove("user_id")
+            .remove("user_name")
+            .remove("user_phone")
+            .remove("user_avatar")
+            .apply()
     }
 }

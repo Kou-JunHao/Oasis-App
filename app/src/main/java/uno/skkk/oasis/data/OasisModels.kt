@@ -47,6 +47,14 @@ data class OasisDeviceRuntime(
     val prepay: Boolean = false,
 )
 
+data class OasisDeviceGroup(
+    val id: String,
+    val name: String,
+    val deviceIds: List<String> = emptyList(),
+    val sortOrder: Int = 0,
+    val isDefault: Boolean = false,
+)
+
 data class ScoreMission(
     val refId: String,
     val name: String,
@@ -120,6 +128,19 @@ data class OasisUiState(
     val scoreRecords: List<OasisScoreRecord> = emptyList(),
     val recordsLoading: Boolean = false,
     val recordsError: String? = null,
+    val autoCheckUpdate: Boolean = true,
+    val updateChecking: Boolean = false,
+    val updateInfo: OasisUpdateInfo? = null,
+    val updateMessage: String? = null,
+    val updateDownloading: Boolean = false,
+    val updateDownloadError: String? = null,
+    val deviceGroups: List<OasisDeviceGroup> = emptyList(),
+    val deviceGroupMap: Map<String, String> = emptyMap(),
+    val deviceNotes: Map<String, String> = emptyMap(),
+    val pinnedDeviceIds: List<String> = emptyList(),
+    val activeGroupId: String = "all",
+    val deviceSearchQuery: String = "",
+    val groupMessage: String? = null,
 )
 
 data class OasisLoginState(

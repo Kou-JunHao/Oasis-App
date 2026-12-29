@@ -1,6 +1,14 @@
 package uno.skkk.oasis.ui
 
 import android.app.Application
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Environment
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -15,12 +23,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uno.skkk.oasis.data.OasisApi
 import uno.skkk.oasis.data.OasisDevice
+import uno.skkk.oasis.data.OasisDeviceGroup
+import uno.skkk.oasis.data.OasisDeviceStore
 import uno.skkk.oasis.data.OasisLoginState
 import uno.skkk.oasis.data.OasisOrder
 import uno.skkk.oasis.data.OasisScore
 import uno.skkk.oasis.data.OasisSession
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisUser
+import uno.skkk.oasis.data.OasisUpdateChecker
 import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
 import java.time.LocalDate
@@ -28,12 +39,20 @@ import kotlin.random.Random
 
 class OasisViewModel(application: Application) : AndroidViewModel(application) {
     private val session = OasisSession(application.applicationContext)
+    private val prefs = application.getSharedPreferences("oasis_prefs", Context.MODE_PRIVATE)
+    private val deviceStore = OasisDeviceStore(application.applicationContext)
+    private val initialDeviceLocal = deviceStore.load()
     private val api = OasisApi { session.token }
 
     private val _state = MutableStateFlow(
         OasisUiState(
             tokenPresent = session.token != null,
             user = session.userOrNull(),
+            autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+            deviceGroups = initialDeviceLocal.groups,
+            deviceGroupMap = initialDeviceLocal.groupMap,
+            deviceNotes = initialDeviceLocal.notes,
+            pinnedDeviceIds = initialDeviceLocal.pinnedIds,
         ),
     )
     val state: StateFlow<OasisUiState> = _state.asStateFlow()
@@ -45,6 +64,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         if (session.token != null) refresh() else refreshCaptcha()
+        if (_state.value.autoCheckUpdate) checkUpdate(manual = false)
     }
 
     fun reloadSession() {
@@ -172,6 +192,118 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearActionMessage() {
         _state.update { it.copy(actionMessage = null) }
+    }
+
+    private fun persistDeviceLocal() {
+        val current = _state.value
+        deviceStore.save(
+            groups = current.deviceGroups,
+            groupMap = current.deviceGroupMap,
+            notes = current.deviceNotes,
+            pinnedIds = current.pinnedDeviceIds,
+        )
+    }
+
+    fun setActiveGroup(groupId: String) {
+        val valid = groupId == "all" || _state.value.deviceGroups.any { it.id == groupId }
+        _state.update { it.copy(activeGroupId = if (valid) groupId else "all") }
+    }
+
+    fun setDeviceSearchQuery(query: String) {
+        _state.update { it.copy(deviceSearchQuery = query) }
+    }
+
+    fun clearGroupMessage() {
+        _state.update { it.copy(groupMessage = null) }
+    }
+
+    fun createGroup(name: String): Boolean {
+        val trimmed = name.trim()
+        val current = _state.value
+        if (trimmed.isEmpty()) {
+            _state.update { it.copy(groupMessage = "分组名称不能为空") }
+            return false
+        }
+        if (current.deviceGroups.any { it.name.equals(trimmed, ignoreCase = true) }) {
+            _state.update { it.copy(groupMessage = "分组名称已存在") }
+            return false
+        }
+        val group = OasisDeviceGroup(
+            id = System.currentTimeMillis().toString(),
+            name = trimmed,
+            sortOrder = current.deviceGroups.size,
+        )
+        _state.update { it.copy(deviceGroups = it.deviceGroups + group, groupMessage = null) }
+        persistDeviceLocal()
+        return true
+    }
+
+    fun renameGroup(groupId: String, name: String): Boolean {
+        val trimmed = name.trim()
+        val current = _state.value
+        val group = current.deviceGroups.firstOrNull { it.id == groupId } ?: return false
+        if (group.isDefault) {
+            _state.update { it.copy(groupMessage = "默认分组不可重命名") }
+            return false
+        }
+        if (trimmed.isEmpty()) {
+            _state.update { it.copy(groupMessage = "分组名称不能为空") }
+            return false
+        }
+        if (current.deviceGroups.any { it.id != groupId && it.name.equals(trimmed, ignoreCase = true) }) {
+            _state.update { it.copy(groupMessage = "分组名称已存在") }
+            return false
+        }
+        _state.update {
+            it.copy(
+                deviceGroups = it.deviceGroups.map { item ->
+                    if (item.id == groupId) item.copy(name = trimmed) else item
+                },
+                groupMessage = null,
+            )
+        }
+        persistDeviceLocal()
+        return true
+    }
+
+    fun deleteGroup(groupId: String) {
+        if (groupId == "default") return
+        val current = _state.value
+        if (current.deviceGroups.none { it.id == groupId }) return
+        _state.update { state ->
+            state.copy(
+                deviceGroups = state.deviceGroups.filterNot { it.id == groupId },
+                deviceGroupMap = state.deviceGroupMap.mapValues { (_, value) ->
+                    if (value == groupId) "default" else value
+                },
+                activeGroupId = if (state.activeGroupId == groupId) "all" else state.activeGroupId,
+                groupMessage = null,
+            )
+        }
+        persistDeviceLocal()
+    }
+
+    fun assignDeviceToGroup(deviceId: String, groupId: String) {
+        val validId = groupId.takeIf { id -> _state.value.deviceGroups.any { it.id == id } } ?: "default"
+        _state.update { it.copy(deviceGroupMap = it.deviceGroupMap + (deviceId to validId)) }
+        persistDeviceLocal()
+    }
+
+    fun setDeviceNote(deviceId: String, note: String) {
+        val normalized = note.trim().take(30)
+        _state.update { state ->
+            val updated = state.deviceNotes.toMutableMap()
+            if (normalized.isEmpty()) updated.remove(deviceId) else updated[deviceId] = normalized
+            state.copy(deviceNotes = updated)
+        }
+        persistDeviceLocal()
+    }
+
+    fun togglePinDevice(deviceId: String) {
+        val pinned = _state.value.pinnedDeviceIds.toMutableList()
+        if (!pinned.remove(deviceId)) pinned.add(deviceId)
+        _state.update { it.copy(pinnedDeviceIds = pinned) }
+        persistDeviceLocal()
     }
 
     fun addDevice(deviceId: String) {
@@ -337,9 +469,130 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setAutoCheckUpdate(enabled: Boolean) {
+        prefs.edit().putBoolean("auto_check_update", enabled).apply()
+        _state.update { it.copy(autoCheckUpdate = enabled) }
+    }
+
+    fun clearUpdateMessage() {
+        _state.update { it.copy(updateMessage = null, updateDownloadError = null) }
+    }
+
+    fun dismissUpdate() {
+        _state.update { it.copy(updateInfo = null, updateMessage = null, updateDownloadError = null) }
+    }
+
+    fun checkUpdate(manual: Boolean = true) {
+        if (_state.value.updateChecking) return
+        _state.update { it.copy(updateChecking = true, updateMessage = null, updateDownloadError = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { OasisUpdateChecker.check() } }
+            val info = result.getOrNull()
+            _state.update {
+                it.copy(
+                    updateChecking = false,
+                    updateInfo = info ?: it.updateInfo,
+                    updateMessage = when {
+                        result.isFailure -> if (manual) "检查失败：${result.exceptionOrNull()?.message ?: "网络错误"}" else null
+                        info == null -> if (manual) "当前已是最新版本" else null
+                        else -> null
+                    },
+                )
+            }
+        }
+    }
+
+    private var updateDownloadId = -1L
+    private var downloadReceiverRegistered = false
+
+    private val downloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: return
+            if (id == -1L || id != updateDownloadId) return
+            val app = getApplication<Application>()
+            val manager = app.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
+            manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
+                if (!cursor.moveToFirst()) return
+                when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        val uri = manager.getUriForDownloadedFile(id)
+                        _state.update { it.copy(updateDownloading = false, updateMessage = "下载完成，正在安装") }
+                        if (uri != null) launchApkInstaller(uri)
+                    }
+                    DownloadManager.STATUS_FAILED -> {
+                        val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                        _state.update { it.copy(updateDownloading = false, updateDownloadError = "下载失败（$reason）") }
+                    }
+                }
+            }
+        }
+    }
+
+    fun downloadUpdate() {
+        val info = _state.value.updateInfo ?: return
+        if (_state.value.updateDownloading) return
+        if (info.downloadUrl.isBlank()) {
+            _state.update { it.copy(updateDownloadError = "没有可用的安装包") }
+            return
+        }
+        val app = getApplication<Application>()
+        val manager = app.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+        if (manager == null) {
+            _state.update { it.copy(updateDownloadError = "系统下载服务不可用") }
+            return
+        }
+        val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
+            .setTitle("Oasis-${info.tagName}.apk")
+            .setDescription("Oasis 更新")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Oasis-${safeTag}.apk")
+        updateDownloadId = manager.enqueue(request)
+        if (!downloadReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                app,
+                downloadReceiver,
+                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+            downloadReceiverRegistered = true
+        }
+        _state.update { it.copy(updateDownloading = true, updateDownloadError = null, updateMessage = "开始下载…") }
+    }
+
+    private fun launchApkInstaller(uri: Uri) {
+        val app = getApplication<Application>()
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { app.startActivity(intent) }.onFailure { error ->
+            _state.update {
+                it.copy(updateDownloadError = "无法启动安装：${error.message ?: "请允许安装未知应用"}")
+            }
+        }
+    }
+
+    override fun onCleared() {
+        if (downloadReceiverRegistered) {
+            runCatching { getApplication<Application>().unregisterReceiver(downloadReceiver) }
+        }
+        downloadReceiverRegistered = false
+        super.onCleared()
+    }
+
     fun logout() {
         session.clear()
-        _state.value = OasisUiState(tokenPresent = false)
+        val local = deviceStore.load()
+        _state.value = OasisUiState(
+            tokenPresent = false,
+            autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+            deviceGroups = local.groups,
+            deviceGroupMap = local.groupMap,
+            deviceNotes = local.notes,
+            pinnedDeviceIds = local.pinnedIds,
+        )
         _loginState.value = OasisLoginState()
         refreshCaptcha()
     }
