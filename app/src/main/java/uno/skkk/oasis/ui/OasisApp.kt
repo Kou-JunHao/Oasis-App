@@ -333,6 +333,7 @@ fun OasisApp() {
                         },
                         onCancel = { viewModel.cancelOrder(openOrder) },
                         onClearCancelMessage = viewModel::clearOrderCancelMessage,
+                        onOrderChanged = { viewModel.refresh(silent = true) },
                     )
                     return@Box
                 }
@@ -397,6 +398,7 @@ fun OasisApp() {
                             onBack = { settingsPage = null },
                             onReloadSession = viewModel::reloadSession,
                             onLogout = viewModel::logout,
+                            onUpdateNickname = viewModel::updateNickname,
                         )
                         return@Box
                     }

@@ -45,6 +45,22 @@ private fun JsonObject?.long(key: String, def: Long = 0L): Long {
     }
 }
 
+internal fun parsePayChannels(root: JsonObject?): List<OasisPayChannel> {
+    val channels = root?.obj("data")?.arr("channels") ?: return emptyList()
+    return channels.mapNotNull { el ->
+        val o = el.obj() ?: return@mapNotNull null
+        val type = o.int("type", -1)
+        if (type <= 0) return@mapNotNull null
+        OasisPayChannel(
+            type = type,
+            name = o.str("name").ifBlank { "支付方式 $type" },
+            description = o.str("desc"),
+            activity = o.str("activity"),
+            imageUrl = o.str("imgUrl"),
+        )
+    }
+}
+
 private fun JsonObject?.dbl(key: String, def: Double = 0.0): Double {
     val e = this?.get(key) ?: return def
     if (e.isJsonNull || !e.isJsonPrimitive) return def
@@ -202,6 +218,16 @@ class OasisApi(
             avatar = data.str("img"),
         )
     }
+
+    /** 官方「修改昵称」：POST /api/v1/acc/upt，body 为 ModifyUserInfoParm 的 name 字段。 */
+    fun updateNickname(name: String) {
+        val body = JsonObject().apply { addProperty("name", name) }
+        postJson("api/v1/acc/upt", auth = true, body = body)
+    }
+
+    /** 官方支付方式按账单动态返回：GET /api/v1/bill/pay/channels?id=<billId>。 */
+    fun fetchPayChannels(billId: String): List<OasisPayChannel> =
+        parsePayChannels(get("api/v1/bill/pay/channels", mapOf("id" to billId)))
 
     fun fetchDevices(): List<OasisDevice> {
         val root = get("api/v1/ui/app/master")
@@ -435,13 +461,16 @@ class OasisApi(
 
     fun fetchOrders(): List<OasisOrder> = fetchOrdersPage(0, 20).orders
 
-    fun fetchOrdersPage(page: Int, size: Int): OasisOrdersPage {
-        val root = get(
-            "api/v1/bill/lst-owner",
-            mapOf("page" to page.toString(), "size" to size.toString(), "hasCount" to "true"),
-        )
-        val arr = root.arr("data") ?: return OasisOrdersPage(emptyList(), 0)
-        val orders = arr.mapNotNull { el ->
+    fun fetchOrdersPage(page: Int, size: Int, status: Int? = null): OasisOrdersPage {
+        val query = buildMap {
+            put("page", page.toString())
+            put("size", size.toString())
+            put("hasCount", "true")
+            if (status != null) put("status", status.toString())
+        }
+        val root = get("api/v1/bill/lst-owner", query)
+        val arr = root.arr("data")
+        val orders = arr?.mapNotNull { el ->
             val o = el.obj() ?: return@mapNotNull null
             val id = o.str("id")
             val message = o.str("msg").ifBlank { o.str("message") }.ifBlank { "订单" }
@@ -451,8 +480,14 @@ class OasisApi(
                 payment = o.dbl("payment", 0.0),
                 ctime = o.long("ctime", 0L),
                 status = o.int("status", 0),
+                category = o.int("cata", 0),
+                type = o.int("type", 0),
+                direction = o.int("dir", 1),
+                utime = o.long("utime", o.long("ctime", 0L)),
+                endpointName = o.obj("ep")?.str("name").orEmpty(),
+                deviceName = o.obj("dev")?.str("name").orEmpty(),
             )
-        }
+        }.orEmpty()
         val totalElement = root.get("size")
         val total = when {
             totalElement != null && totalElement.isJsonPrimitive -> {
@@ -470,6 +505,18 @@ class OasisApi(
         val data = root.obj("data") ?: return null
         val bill = data.obj("bill") ?: data
         val owner = bill.obj("owner")
+        val products = bill.arr("prds")?.mapNotNull { el ->
+            val o = el.obj() ?: return@mapNotNull null
+            OasisOrderProduct(
+                id = o.str("id"),
+                name = o.str("name").ifBlank { "商品" },
+                count = o.int("count", 1),
+                price = o.dbl("curPrice", o.dbl("price", 0.0)),
+                originalPrice = o.get("ogiPrice")
+                    ?.takeIf { !it.isJsonNull && it.isJsonPrimitive }
+                    ?.let { runCatching { it.asDouble }.getOrNull() },
+            )
+        }.orEmpty()
         return OasisOrderDetail(
             id = bill.str("id").ifBlank { orderId },
             message = bill.str("msg").ifBlank { "订单" },
@@ -480,6 +527,13 @@ class OasisApi(
             type = bill.int("type", 0),
             ownerName = owner?.str("name").orEmpty(),
             ownerPhone = owner?.str("pn").orEmpty(),
+            utime = bill.long("utime", bill.long("ctime", 0L)),
+            direction = bill.int("dir", 1),
+            discount = bill.dbl("discount", 0.0),
+            note = bill.str("note"),
+            endpointName = bill.obj("ep")?.str("name").orEmpty(),
+            deviceName = bill.obj("dev")?.str("name").orEmpty(),
+            products = products,
         )
     }
 
@@ -606,8 +660,8 @@ class OasisApi(
         return orderId
     }
 
-    fun initiateAlipayPayment(orderId: String): String {
-        val root = get("api/v1/trans/prepay/21", mapOf("id" to orderId))
+    fun initiatePayment(orderId: String, type: Int): String {
+        val root = get("api/v1/trans/prepay/$type", mapOf("id" to orderId))
         val data = root.get("data")
         val payment = when {
             data == null || data.isJsonNull -> ""
@@ -620,6 +674,8 @@ class OasisApi(
         if (payment.isEmpty()) throw OasisApiException("发起支付失败：支付参数为空")
         return payment
     }
+
+    fun initiateAlipayPayment(orderId: String): String = initiatePayment(orderId, 21)
 
     fun isOrderPaid(orderId: String): Boolean {
         val root = get("api/v1/bill/view-full", mapOf("id" to orderId))

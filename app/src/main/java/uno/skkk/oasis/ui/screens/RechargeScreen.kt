@@ -313,7 +313,14 @@ fun RechargeScreen(
                                             productId = product.id,
                                             count = 1,
                                         )
-                                        val payInfo = api.initiateAlipayPayment(orderId)
+                                        val channels = api.fetchPayChannels(orderId)
+                                        val alipay = channels.firstOrNull { it.type == 21 }
+                                        if (channels.isNotEmpty() && alipay == null) {
+                                            throw OasisApiException(
+                                                "官方支付渠道未提供支付宝：${channels.joinToString(" / ") { it.name }}",
+                                            )
+                                        }
+                                        val payInfo = api.initiatePayment(orderId, alipay?.type ?: 21)
                                         val activity = context.findActivity()
                                             ?: throw OasisApiException("无法启动支付宝")
                                         val raw = PayTask(activity).payV2(payInfo, true)
@@ -363,7 +370,7 @@ fun RechargeScreen(
     }
 }
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var current: Context = this
     while (current is ContextWrapper) {
         if (current is Activity) return current

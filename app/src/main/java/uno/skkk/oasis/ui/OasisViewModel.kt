@@ -111,14 +111,17 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { loadSnapshot() }
+            val orderFilterAtLoad = _state.value.orderFilterStatus
+            val result = withContext(Dispatchers.IO) { loadSnapshot(orderFilterAtLoad) }
             loading = false
             val tokenAlive = session.token != null
             _state.update { current ->
+                val filterMatches = orderFilterAtLoad == current.orderFilterStatus
                 val orderedWallets = orderWalletsForState(
                     result.wallets ?: current.wallets,
                     current.walletOrder,
                 )
+                if (filterMatches) loadedOrdersPage = 0
                 current.copy(
                     loading = false,
                     refreshing = false,
@@ -126,11 +129,11 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     user = result.user ?: current.user ?: session.userOrNull(),
                     devices = result.devices?.let { mergeFetchedDevices(current, it) } ?: current.devices,
                     score = result.score ?: current.score,
-                    orders = result.orders ?: current.orders,
+                    orders = if (filterMatches) result.orders ?: current.orders else current.orders,
                     wallet = orderedWallets.firstOrNull() ?: result.wallet ?: current.wallet,
                     wallets = orderedWallets,
                     error = if (silent) current.error else result.error,
-                    ordersTotal = result.ordersTotal ?: current.ordersTotal,
+                    ordersTotal = if (filterMatches) result.ordersTotal ?: current.ordersTotal else current.ordersTotal,
                 )
             }
         }
@@ -151,7 +154,40 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setOrderFilterStatus(status: Int?) {
-        _state.update { it.copy(orderFilterStatus = status) }
+        if (_state.value.orderFilterStatus == status) return
+        loadedOrdersPage = 0
+        _state.update {
+            it.copy(
+                orderFilterStatus = status,
+                orders = emptyList(),
+                ordersTotal = 0,
+                ordersLoadingMore = false,
+                orderCancelMessage = null,
+                refreshing = true,
+                error = null,
+            )
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.fetchOrdersPage(0, 20, status) }
+            }
+            val pageData = result.getOrNull()
+            _state.update { state ->
+                if (state.orderFilterStatus != status) return@update state
+                if (pageData != null) {
+                    state.copy(
+                        orders = pageData.orders,
+                        ordersTotal = pageData.total,
+                        refreshing = false,
+                    )
+                } else {
+                    state.copy(
+                        refreshing = false,
+                        error = result.exceptionOrNull()?.message ?: "加载订单失败",
+                    )
+                }
+            }
+        }
     }
 
     fun clearOrderCancelMessage() {
@@ -161,7 +197,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     fun cancelOrder(order: OasisOrder) {
         val current = _state.value
         if (current.cancellingOrderId != null) return
-        if (!OasisOrderPolicy.canCancel(order.status)) {
+        if (!OasisOrderPolicy.canCancel(order)) {
             _state.update { it.copy(orderCancelMessage = "当前订单状态不可取消") }
             return
         }
@@ -200,13 +236,19 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         val current = _state.value
         if (current.ordersLoadingMore || current.orders.size >= current.ordersTotal) return
         val nextPage = loadedOrdersPage + 1
+        val filterAtRequest = current.orderFilterStatus
         _state.update { it.copy(ordersLoadingMore = true) }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { api.fetchOrdersPage(nextPage, 20) } }
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.fetchOrdersPage(nextPage, 20, filterAtRequest) }
+            }
             val pageData = result.getOrNull()
             if (pageData != null) {
                 loadedOrdersPage = nextPage
                 _state.update { state ->
+                    if (state.orderFilterStatus != filterAtRequest) {
+                        return@update state.copy(ordersLoadingMore = false)
+                    }
                     val existingIds = state.orders.map { it.id }.toSet()
                     state.copy(
                         orders = state.orders + pageData.orders.filterNot { it.id in existingIds },
@@ -276,7 +318,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         val error: String? = null,
     )
 
-    private fun loadSnapshot(): SnapshotResult {
+private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         val errors = mutableListOf<String>()
         val user = runCatching { api.fetchViewInfo() }
             .onFailure { errors += "用户信息：${it.message}" }
@@ -288,10 +330,9 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         val score = runCatching { api.fetchScore() }
             .onFailure { errors += "积分：${it.message}" }
             .getOrNull()
-        val ordersPage = runCatching { api.fetchOrdersPage(0, 20) }
-            .onFailure { errors += "订单：${it.message}" }
-            .getOrNull()
-        if (ordersPage != null) loadedOrdersPage = 0
+    val ordersPage = runCatching { api.fetchOrdersPage(0, 20, orderFilterStatus) }
+        .onFailure { errors += "订单：${it.message}" }
+        .getOrNull()
         val wallets = runCatching { api.fetchWallets() }
             .onFailure { errors += "钱包：${it.message}" }
             .getOrNull()
@@ -406,6 +447,55 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearActionMessage() {
         _state.update { it.copy(actionMessage = null) }
+    }
+
+    fun updateNickname(rawName: String) {
+        val name = rawName.trim()
+        if (name.isEmpty()) {
+            _state.update { it.copy(accountMessage = "昵称不能为空") }
+            return
+        }
+        if (name.length > 20) {
+            _state.update { it.copy(accountMessage = "昵称最多 20 个字符") }
+            return
+        }
+        if (_state.value.accountBusy) return
+        _state.update { it.copy(accountBusy = true, accountMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.updateNickname(name) }
+            }
+            if (result.isSuccess) {
+                val currentUser = _state.value.user ?: session.userOrNull() ?: OasisUser()
+                val updated = currentUser.copy(name = name)
+                session.saveProfile(updated)
+                val message = "昵称已更新"
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        user = updated,
+                        accountMessage = message,
+                    )
+                }
+                scheduleClearAccountMessage(message)
+            } else {
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        accountMessage = "修改昵称失败：${result.exceptionOrNull()?.message ?: "未知错误"}",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun scheduleClearAccountMessage(message: String) {
+        viewModelScope.launch {
+            delay(DEVICE_ACTION_MESSAGE_MS)
+            _state.update { state ->
+                if (state.accountMessage == message) state.copy(accountMessage = null) else state
+            }
+        }
     }
 
     private fun persistDeviceLocal() {

@@ -2,10 +2,10 @@ package uno.skkk.oasis.ui.screens
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
@@ -18,6 +18,7 @@ import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsNavigationItem
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsSegmentedGroup
 import io.github.xiaotong6666.uihelper.adaptive.SettingsSection
 import io.github.xiaotong6666.uihelper.mode.UiMode
+import io.github.xiaotong6666.uihelper.mode.LocalContentSpacingConfig
 import uno.skkk.oasis.BuildConfig
 import uno.skkk.oasis.data.OasisClientVersion
 import uno.skkk.oasis.data.OasisUiState
@@ -56,11 +57,12 @@ fun SettingsScreen(
     }
     val clientStatus by OasisClientVersion.status.collectAsStateWithLifecycle()
     val clientSummary = "${clientStatus.version} · ${clientStatus.source.label}"
-    val accountSummary = listOfNotNull(
-        user?.name?.takeIf { it.isNotBlank() },
-        user?.phone?.takeIf { it.isNotBlank() },
-    ).joinToString(" · ").ifBlank { "未登录" }
-
+    val spacing = LocalContentSpacingConfig.current
+    val horizontalPadding = if (appearance.style == UiMode.Miuix) {
+        spacing.miuixHorizontal
+    } else {
+        spacing.materialHorizontal
+    }
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
         modifier = pageModifier.fillMaxSize(),
@@ -68,6 +70,12 @@ fun SettingsScreen(
         verticalPadding = 12.dp,
         verticalSpacing = 18.dp,
     ) {
+        OasisAccountCard(
+            user = user,
+            onClick = onOpenAccount,
+            modifier = Modifier.padding(horizontal = horizontalPadding),
+        )
+
         SettingsSection(title = "外观") {
             NativeSettingsSegmentedGroup {
                 item(key = "appearance") {
@@ -97,19 +105,6 @@ fun SettingsScreen(
                         description = clientSummary,
                         icon = Icons.Rounded.Tag,
                         onClick = onOpenClient,
-                    )
-                }
-            }
-        }
-
-        SettingsSection(title = "账号") {
-            NativeSettingsSegmentedGroup {
-                item(key = "account") {
-                    NativeSettingsNavigationItem(
-                        title = "账号",
-                        description = accountSummary,
-                        icon = Icons.Rounded.Person,
-                        onClick = onOpenAccount,
                     )
                 }
             }

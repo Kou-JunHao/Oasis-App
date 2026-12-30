@@ -3,6 +3,7 @@ package uno.skkk.oasis.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,6 +60,7 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
 import io.github.xiaotong6666.uihelper.mode.LocalUiMode
 import io.github.xiaotong6666.uihelper.mode.UiMode
+import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
 import kotlinx.coroutines.delay
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
 
@@ -233,48 +235,60 @@ fun ComplianceScreen(
         }
         return
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(OasisThemeTokens.palette.groupedBackground)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AdaptiveFilledIconButton(
-                onClick = onBack,
-                modifier = Modifier.size(44.dp),
-            ) {
-                AdaptiveIcon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "返回",
-                    modifier = Modifier.size(20.dp),
-                    tint = adaptiveOnSurfaceColor(),
-                )
-            }
-            AdaptiveText(
-                text = title,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 8.dp),
-                style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
-                color = adaptiveOnSurfaceColor(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        AdaptiveScrollColumn(
-            contentPadding = PaddingValues(0.dp),
+    val classicContent: @Composable () -> Unit = {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding(),
-            verticalPadding = 8.dp,
-            verticalSpacing = 12.dp,
-            content = content,
-        )
+                .background(OasisThemeTokens.palette.groupedBackground)
+                .statusBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AdaptiveFilledIconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    AdaptiveIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        modifier = Modifier.size(20.dp),
+                        tint = adaptiveOnSurfaceColor(),
+                    )
+                }
+                AdaptiveText(
+                    text = title,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                    style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
+                    color = adaptiveOnSurfaceColor(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AdaptiveScrollColumn(
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                verticalPadding = 8.dp,
+                verticalSpacing = 12.dp,
+                content = content,
+            )
+        }
+    }
+    if (LocalUiMode.current == UiMode.Miuix) {
+        // Miuix 的 OverlayDropdownPreference / 弹层依赖 MiuixPopupHost，主外壳只覆盖主页面；
+        // 二级页需要自己挂载，否则下拉菜单点击无反应。
+        Box(modifier = Modifier.fillMaxSize()) {
+            classicContent()
+            MiuixPopupHost()
+        }
+    } else {
+        classicContent()
     }
 }

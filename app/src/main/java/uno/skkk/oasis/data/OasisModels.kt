@@ -7,6 +7,14 @@ data class OasisUser(
     val avatar: String = "",
 )
 
+data class OasisPayChannel(
+    val type: Int,
+    val name: String,
+    val description: String = "",
+    val activity: String = "",
+    val imageUrl: String = "",
+)
+
 data class OasisDevice(
     val id: String,
     val name: String,
@@ -117,6 +125,20 @@ data class OasisOrder(
     val payment: Double = 0.0,
     val ctime: Long = 0L,
     val status: Int = 0,
+    val category: Int = 0,
+    val type: Int = 0,
+    val direction: Int = 1,
+    val utime: Long = 0L,
+    val endpointName: String = "",
+    val deviceName: String = "",
+)
+
+data class OasisOrderProduct(
+    val id: String = "",
+    val name: String = "",
+    val count: Int = 1,
+    val price: Double = 0.0,
+    val originalPrice: Double? = null,
 )
 
 data class OasisScoreSubmitResult(
@@ -157,6 +179,70 @@ data class OasisOrdersPage(
 object OasisOrderPolicy {
     /** 仅未付款(1)与待确认(2)允许尝试取消；已付款/已完成订单不提供入口。 */
     fun canCancel(status: Int): Boolean = status == 1 || status == 2
+
+    fun canCancel(order: OasisOrder): Boolean =
+        canCancel(order.status, order.direction)
+
+    fun canCancel(status: Int, direction: Int): Boolean =
+        direction != 2 && canCancel(status)
+
+    /** 仅正向、未付款订单可在应用内发起支付。 */
+    fun canPay(order: OasisOrder): Boolean =
+        canPay(order.status, order.direction)
+
+    fun canPay(status: Int, direction: Int = 1): Boolean =
+        direction != 2 && status == 1
+
+    /** 官方对「待确认/付款失败」显示“确认支付”，这里用于刷新/核对支付结果。 */
+    fun canConfirmPayment(order: OasisOrder): Boolean =
+        canConfirmPayment(order.status, order.direction)
+
+    fun canConfirmPayment(status: Int, direction: Int = 1): Boolean =
+        direction != 2 && (status == 2 || status == 4)
+
+    /** 对齐官方 PaymentStatus + 退款方向：退款单 status=3 显示“已退款”，否则“退款中”。 */
+    fun displayStatusText(status: Int, direction: Int = 1): String {
+        if (direction == 2) return if (status == 3) "已退款" else "退款中"
+        return when (status) {
+            1 -> "未付款"
+            2 -> "待确认"
+            3 -> "已付款"
+            4 -> "付款失败"
+            5 -> "核算中"
+            9 -> "已取消"
+            else -> "状态 $status"
+        }
+    }
+
+    /** 对齐官方 PaymentType 枚举描述。 */
+    fun paymentTypeLabel(type: Int): String = when (type) {
+        11, 12, 13 -> "微信支付"
+        21, 22, 23, 24 -> "支付宝"
+        31 -> "翼支付"
+        41, 43 -> "云闪付"
+        51 -> "招商银行"
+        52 -> "农行支付"
+        91 -> "商家钱包"
+        92 -> "余额"
+        93 -> "一卡通"
+        else -> if (type == 0) "未知支付方式" else "其他支付（$type）"
+    }
+
+    /** 对齐官方 ProductType 枚举描述。 */
+    fun productCategoryLabel(category: Int): String = when (category) {
+        1 -> "钱包充值"
+        2 -> "家政服务"
+        3 -> "E袋洗"
+        4 -> "零售商品"
+        5 -> "押金"
+        6 -> "设备消费"
+        7 -> "设备充值"
+        9 -> "VIP会员卡"
+        10 -> "权益商品"
+        11 -> "缴费服务"
+        12 -> "积分抽奖"
+        else -> "其他订单"
+    }
 }
 
 data class OasisOrderDetail(
@@ -169,6 +255,13 @@ data class OasisOrderDetail(
     val type: Int = 0,
     val ownerName: String = "",
     val ownerPhone: String = "",
+    val utime: Long = 0L,
+    val direction: Int = 1,
+    val discount: Double = 0.0,
+    val note: String = "",
+    val endpointName: String = "",
+    val deviceName: String = "",
+    val products: List<OasisOrderProduct> = emptyList(),
 )
 
 data class OasisWalletDetail(
@@ -205,6 +298,8 @@ data class OasisUiState(
     val scoreBusy: Boolean = false,
     val scoreMessage: String? = null,
     val deviceListBusy: Boolean = false,
+    val accountBusy: Boolean = false,
+    val accountMessage: String? = null,
     val scoreRecords: List<OasisScoreRecord> = emptyList(),
     val recordsLoading: Boolean = false,
     val recordsError: String? = null,
