@@ -82,7 +82,7 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
 ```
 
-生成安装包位于 `app/build/outputs/apk/debug/app-debug.apk`。项目共有 48 项单元测试，欢迎通过 Issue 反馈问题或提交 Pull Request。
+debug 安装包按 ABI 生成在 `app/build/outputs/apk/debug/`，release 安装包生成在 `app/build/outputs/apk/release/`。项目共有 51 项单元测试，欢迎通过 Issue 反馈问题或提交 Pull Request。
 
 ## 贡献者
 
@@ -96,12 +96,28 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 
 ## 致谢
 
-以下开源项目为 Oasis 提供了重要帮助（它们是使用的组件或参考项目，不属于项目贡献者）：
+感谢以下开源组件库与参考项目：
 
-- [uihelper](https://github.com/XiaoTong6666/uihelper)：多风格界面组件库，让 Oasis 能统一支持四套原生界面。
-- [DuckDetector](https://github.com/eltavine/Duck-Detector-Refactoring)：提供了主题设计与贡献者展示组件的参考。
-- [KernelSU](https://github.com/tiann/KernelSU)：MIUIX 风格界面的参考。
-- [life-798](https://github.com/nocookies111/life-798)：积分任务与签到流程的参考。
+### 界面组件
+
+- [Jetpack Compose / Material 3](https://github.com/androidx/androidx)：Material 风格界面与 Compose 基础组件。
+- [Miuix KMP](https://github.com/compose-miuix-ui/miuix)：MIUIX 风格界面组件。
+- [Compose Fluent](https://github.com/compose-fluent/compose-fluent-ui)：Fluent 风格界面组件。
+- [Glasmio](https://github.com/NEORUAA/Glasmio)：液态玻璃风格界面组件。
+- [material-kolor](https://github.com/jordond/materialkolor)：Material 动态取色。
+- [uihelper](https://github.com/XiaoTong6666/uihelper)：多风格界面统一封装与自适应组件。
+
+### 其他组件
+
+- [OkHttp](https://github.com/square/okhttp)：网络请求。
+- [Gson](https://github.com/google/gson)：JSON 解析。
+- [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines)：协程。
+- [CameraX](https://developer.android.com/media/camera/camerax)：扫码相机。
+- [ML Kit](https://developers.google.com/ml-kit/vision/barcode-scanning/android)：二维码识别。
+
+### 参考项目
+
+- [life-798](https://github.com/nocookies111/life-798)：积分任务与签到流程参考。
 - [anti-ad-ilife-798](https://github.com/KynixInHK/anti-ad-ilife-798)：项目思路参考。
 
 第三方许可文本见 [LICENSES/](LICENSES/)；各依赖与参考项目的许可证及版权声明保留在其源码与仓库中。
