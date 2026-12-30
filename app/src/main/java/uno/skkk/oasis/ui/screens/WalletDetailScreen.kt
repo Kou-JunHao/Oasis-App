@@ -1,6 +1,7 @@
 package uno.skkk.oasis.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,9 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
@@ -42,9 +41,9 @@ import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.OasisWalletDetail
 
 @Composable
-fun WalletDetailDialog(
+fun WalletDetailScreen(
     wallet: OasisWallet,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onRecharge: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -64,92 +63,89 @@ fun WalletDetailDialog(
         if (result.isFailure) error = result.exceptionOrNull()?.message ?: "加载失败"
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        AdaptiveCardSurface(
+    ComplianceScreen(
+        title = wallet.name.ifBlank { "水卡明细" },
+        onBack = onBack,
+    ) {
+        OasisPanel(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(20.dp),
+            contentPadding = PaddingValues(18.dp),
         ) {
-            AdaptiveText(
-                text = wallet.name.ifBlank { "水卡" },
-                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
-                color = adaptiveOnSurfaceColor(),
-            )
-            Spacer(Modifier.height(8.dp))
             AdaptiveText(
                 text = "总余额",
                 style = adaptiveFootnoteStyle(MaterialTheme.typography.labelMedium),
                 color = adaptiveSecondaryTextColor(),
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             AdaptiveText(
                 text = formatMoney(detail?.total ?: wallet.total),
                 style = adaptiveTitleStyle(MaterialTheme.typography.headlineMedium),
                 color = adaptivePrimaryColor(),
             )
+            if (wallet.name.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                AdaptiveText(
+                    text = wallet.name,
+                    style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
+                    color = adaptiveSecondaryTextColor(),
+                )
+            }
+        }
 
-            if (loading && detail == null) {
-                Spacer(Modifier.height(12.dp))
+        if (loading && detail == null) {
+            OasisPanel(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp),
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AdaptiveCircularProgressIndicator(modifier = Modifier.size(18.dp))
                     AdaptiveText(
-                        text = "正在加载…",
+                        text = "正在加载余额构成…",
                         style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                         color = adaptiveSecondaryTextColor(),
                     )
                 }
             }
-            val errorMessage = error
-            if (errorMessage != null) {
-                Spacer(Modifier.height(10.dp))
-                InfoBanner(message = errorMessage, onClick = { reloadTick++ })
+        }
+        val errorMessage = error
+        if (errorMessage != null) {
+            InfoBanner(message = errorMessage, onClick = { reloadTick++ })
+        }
+        val shown = detail
+        if (shown != null) {
+            SectionHeading("余额构成")
+            OasisPanel(modifier = Modifier.fillMaxWidth()) {
+                WalletBalanceRow("线上现金", shown.onlineCash)
+                OasisRowDivider(startInset = 16)
+                WalletBalanceRow("线上赠送", shown.onlineGift)
+                OasisRowDivider(startInset = 16)
+                WalletBalanceRow("线下现金", shown.offlineCash)
+                OasisRowDivider(startInset = 16)
+                WalletBalanceRow("线下赠送", shown.offlineGift)
             }
-            val shown = detail
-            if (shown != null) {
-                Spacer(Modifier.height(14.dp))
-                OasisPanel(modifier = Modifier.fillMaxWidth()) {
-                    WalletBalanceRow("线上现金", shown.onlineCash)
-                    OasisRowDivider(startInset = 16)
-                    WalletBalanceRow("线上赠送", shown.onlineGift)
-                    OasisRowDivider(startInset = 16)
-                    WalletBalanceRow("线下现金", shown.offlineCash)
-                    OasisRowDivider(startInset = 16)
-                    WalletBalanceRow("线下赠送", shown.offlineGift)
-                }
-                if (shown.updateTime > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    AdaptiveText(
-                        text = "更新于 ${formatDateTime(shown.updateTime)}",
-                        style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                        color = adaptiveSecondaryTextColor(),
-                    )
-                }
+            if (shown.updateTime > 0) {
+                AdaptiveText(
+                    text = "更新于 ${formatDateTime(shown.updateTime)}",
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                    color = adaptiveSecondaryTextColor(),
+                )
             }
+        }
 
-            Spacer(Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AdaptiveButton(onClick = onDismiss) {
-                    AdaptiveText(
-                        text = "关闭",
-                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-                        color = LocalContentColor.current,
-                    )
-                }
-                Spacer(Modifier.size(8.dp))
-                AdaptiveButton(onClick = onRecharge, prominent = true) {
-                    AdaptiveText(
-                        text = "充值",
-                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
-                        color = LocalContentColor.current,
-                    )
-                }
-            }
+        AdaptiveButton(
+            onClick = onRecharge,
+            prominent = true,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AdaptiveText(
+                text = "充值",
+                style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                color = LocalContentColor.current,
+            )
         }
     }
 }
@@ -159,7 +155,7 @@ private fun WalletBalanceRow(label: String, amount: Double) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AdaptiveText(

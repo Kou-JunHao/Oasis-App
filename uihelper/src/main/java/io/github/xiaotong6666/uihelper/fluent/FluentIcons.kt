@@ -38,6 +38,7 @@ import io.github.composefluent.icons.regular.Box
 import io.github.composefluent.icons.regular.BranchFork
 import io.github.composefluent.icons.regular.Bug
 import io.github.composefluent.icons.regular.Calculator
+import io.github.composefluent.icons.regular.Cloud
 import io.github.composefluent.icons.regular.Certificate
 import io.github.composefluent.icons.regular.Checkmark
 import io.github.composefluent.icons.regular.CheckmarkCircle
@@ -52,10 +53,12 @@ import io.github.composefluent.icons.regular.Code
 import io.github.composefluent.icons.regular.Copy
 import io.github.composefluent.icons.regular.Cube
 import io.github.composefluent.icons.regular.Delete
+import io.github.composefluent.icons.regular.Desktop
 import io.github.composefluent.icons.regular.DeveloperBoard
 import io.github.composefluent.icons.regular.Dismiss
 import io.github.composefluent.icons.regular.DocumentBulletList
 import io.github.composefluent.icons.regular.DocumentText
+import io.github.composefluent.icons.regular.Drop
 import io.github.composefluent.icons.regular.Edit
 import io.github.composefluent.icons.regular.ErrorCircle
 import io.github.composefluent.icons.regular.Eye
@@ -66,6 +69,7 @@ import io.github.composefluent.icons.regular.Folder
 import io.github.composefluent.icons.regular.FolderOpen
 import io.github.composefluent.icons.regular.FolderZip
 import io.github.composefluent.icons.regular.Gauge
+import io.github.composefluent.icons.regular.GiftCard
 import io.github.composefluent.icons.regular.Gavel
 import io.github.composefluent.icons.regular.Globe
 import io.github.composefluent.icons.regular.Heart
@@ -88,9 +92,16 @@ import io.github.composefluent.icons.regular.Open
 import io.github.composefluent.icons.regular.Options
 import io.github.composefluent.icons.regular.Organization
 import io.github.composefluent.icons.regular.PeopleTeam
+import io.github.composefluent.icons.regular.PersonSupport
 import io.github.composefluent.icons.regular.PersonCircle
 import io.github.composefluent.icons.regular.Phone
 import io.github.composefluent.icons.regular.PhoneUpdate
+import io.github.composefluent.icons.regular.Pin
+import io.github.composefluent.icons.regular.PaintBrush
+import io.github.composefluent.icons.regular.PlayCircle
+import io.github.composefluent.icons.regular.ReceiptMoney
+import io.github.composefluent.icons.regular.ScanQrCode
+import io.github.composefluent.icons.regular.Subtract
 import io.github.composefluent.icons.regular.PlugConnected
 import io.github.composefluent.icons.regular.PuzzlePiece
 import io.github.composefluent.icons.regular.QuestionCircle
@@ -110,6 +121,8 @@ import io.github.composefluent.icons.regular.Star
 import io.github.composefluent.icons.regular.Storage
 import io.github.composefluent.icons.regular.Timer
 import io.github.composefluent.icons.regular.Warning
+import io.github.composefluent.icons.regular.Wallet
+import io.github.composefluent.icons.regular.WeatherMoon
 import io.github.composefluent.icons.regular.Wifi1
 import io.github.composefluent.icons.regular.WindowDevTools
 import io.github.composefluent.icons.regular.Wrench
@@ -155,6 +168,7 @@ internal fun resolveFluentIcon(icon: ImageVector, filled: Boolean = false): Imag
     }
     return when (shortName) {
         "AccountCircle", "Person" -> Icons.Regular.PersonCircle
+        "AccountBalanceWallet" -> Icons.Regular.Wallet
         "AccountTree" -> Icons.Regular.Organization
         "Add" -> Icons.Regular.Add
         "AdminPanelSettings", "Policy", "VerifiedUser" -> Icons.Regular.ShieldCheckmark
@@ -176,11 +190,13 @@ internal fun resolveFluentIcon(icon: ImageVector, filled: Boolean = false): Imag
         "CheckCircle", "CheckCircleOutline", "Verified" -> Icons.Regular.CheckmarkCircle
         "Close", "Clear", "Cancel" -> Icons.Regular.Dismiss
         "CloudSync" -> Icons.Regular.CloudSync
+        "Cloud" -> Icons.Regular.Cloud
         "Code" -> Icons.Regular.Code
         "CompareArrows", "SyncAlt" -> Icons.Regular.ArrowSwap
         "ContentCopy" -> Icons.Regular.Copy
         "CrisisAlert" -> Icons.Regular.ShieldError
         "Delete", "DeleteOutline" -> Icons.Regular.Delete
+        "Devices" -> Icons.Regular.Desktop
         "Description", "Source", "Article" -> Icons.Regular.DocumentText
         "Details" -> Icons.Regular.DocumentBulletList
         "DeveloperBoard", "Memory" -> Icons.Regular.DeveloperBoard
@@ -202,6 +218,7 @@ internal fun resolveFluentIcon(icon: ImageVector, filled: Boolean = false): Imag
         "GppBad", "RemoveModerator" -> Icons.Regular.ShieldDismiss
         "Group", "People" -> Icons.Regular.PeopleTeam
         "Favorite", "FavoriteBorder" -> Icons.Regular.Heart
+        "GiftCard", "Redeem" -> Icons.Regular.GiftCard
         "History" -> Icons.Regular.History
         "Home", "HomeOutline" -> Icons.Regular.Home
         "Hub" -> Icons.Regular.BranchFork
@@ -219,6 +236,15 @@ internal fun resolveFluentIcon(icon: ImageVector, filled: Boolean = false): Imag
         "MenuBook" -> Icons.Regular.BookOpen
         "MoreHoriz" -> Icons.Regular.MoreHorizontal
         "MoreVert" -> Icons.Regular.MoreVertical
+        "Palette", "ColorLens", "BlurOn" -> Icons.Regular.PaintBrush
+        "DarkMode" -> Icons.Regular.WeatherMoon
+        "PlayCircle" -> Icons.Regular.PlayCircle
+        "PushPin" -> Icons.Regular.Pin
+        "QrCodeScanner" -> Icons.Regular.ScanQrCode
+        "ReceiptLong" -> Icons.Regular.ReceiptMoney
+        "Remove" -> Icons.Regular.Subtract
+        "SupportAgent" -> Icons.Regular.PersonSupport
+        "WaterDrop" -> Icons.Regular.Drop
         "NetworkCheck", "SettingsEthernet", "Wifi" -> Icons.Regular.Wifi1
         "NewReleases", "AutoAwesome" -> Icons.Regular.Sparkle
         "NotificationsActive", "Notifications" -> Icons.Regular.AlertBadge
@@ -235,7 +261,7 @@ internal fun resolveFluentIcon(icon: ImageVector, filled: Boolean = false): Imag
         "Settings", "SettingsOutline", "SettingsSuggest" -> Icons.Regular.Settings
         "Share" -> Icons.Regular.Share
         "Speed" -> Icons.Regular.Gauge
-        "Star", "StarBorder" -> Icons.Regular.Star
+        "Star", "StarBorder", "Stars" -> Icons.Regular.Star
         "Storage" -> Icons.Regular.Storage
         "SystemUpdate" -> Icons.Regular.PhoneUpdate
         "Tag" -> Icons.Regular.NumberSymbol

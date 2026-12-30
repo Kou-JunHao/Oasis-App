@@ -47,6 +47,10 @@ import io.github.xiaotong6666.uihelper.mode.LocalMiuixVisualStyle
 import io.github.xiaotong6666.uihelper.mode.MiuixVisualStyle
 import kotlinx.coroutines.delay
 import uno.skkk.oasis.data.OasisDevice
+import uno.skkk.oasis.data.OasisOrder
+import uno.skkk.oasis.data.OasisMirrorStore
+import uno.skkk.oasis.data.OasisWallet
+import uno.skkk.oasis.data.ScoreMission
 import uno.skkk.oasis.ui.screens.DeviceDetailScreen
 import uno.skkk.oasis.ui.screens.ComplianceScreen
 import uno.skkk.oasis.ui.screens.DisclaimerBody
@@ -56,6 +60,20 @@ import uno.skkk.oasis.ui.screens.ScoreRecordsScreen
 import uno.skkk.oasis.ui.screens.ScannerScreen
 import uno.skkk.oasis.ui.screens.RechargeScreen
 import uno.skkk.oasis.ui.screens.HelpScreen
+import uno.skkk.oasis.ui.screens.GitHubMirrorScreen
+import uno.skkk.oasis.ui.screens.MissionDetailScreen
+import uno.skkk.oasis.ui.screens.OrderDetailScreen
+import uno.skkk.oasis.ui.screens.ScoreExchangeScreen
+import uno.skkk.oasis.ui.screens.WalletDetailScreen
+import uno.skkk.oasis.ui.screens.AccountSettingsScreen
+import uno.skkk.oasis.ui.screens.AppearanceSettingsScreen
+import uno.skkk.oasis.ui.screens.ClientVersionScreen
+import uno.skkk.oasis.ui.screens.SignInScreen
+import uno.skkk.oasis.ui.screens.SupportAboutScreen
+import uno.skkk.oasis.ui.screens.TaskCenterScreen
+import uno.skkk.oasis.ui.screens.UpdateSettingsScreen
+import uno.skkk.oasis.ui.screens.WaterCardsScreen
+import uno.skkk.oasis.ui.screens.WebTaskScreen
 import uno.skkk.oasis.ui.screens.UpdateDialog
 import uno.skkk.oasis.ui.screens.DevicesScreen
 import uno.skkk.oasis.ui.screens.LoginScreen
@@ -86,7 +104,17 @@ fun OasisApp() {
     var showScoreRecords by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var addDialogSignal by remember { mutableIntStateOf(0) }
-    var rechargeWallet by remember { mutableStateOf<uno.skkk.oasis.data.OasisWallet?>(null) }
+    var rechargeWallet by remember { mutableStateOf<OasisWallet?>(null) }
+    var walletDetail by remember { mutableStateOf<OasisWallet?>(null) }
+    var showExchange by remember { mutableStateOf(false) }
+    var orderDetail by remember { mutableStateOf<OasisOrder?>(null) }
+    var detailMission by remember { mutableStateOf<ScoreMission?>(null) }
+    var showMirrors by remember { mutableStateOf(false) }
+    var settingsPage by remember { mutableStateOf<String?>(null) }
+    var showSignIn by remember { mutableStateOf(false) }
+    var showTaskCenter by remember { mutableStateOf(false) }
+    var showWaterCards by remember { mutableStateOf(false) }
+    var webTaskMission by remember { mutableStateOf<ScoreMission?>(null) }
     var showHelp by remember { mutableStateOf(false) }
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var disclaimerAccepted by remember { mutableStateOf(prefs.getBoolean("disclaimer_accepted", false)) }
@@ -97,7 +125,22 @@ fun OasisApp() {
             showScoreRecords = false
             showScanner = false
             rechargeWallet = null
+            walletDetail = null
+            showExchange = false
+            orderDetail = null
+            detailMission = null
+            showMirrors = false
+            settingsPage = null
+            showSignIn = false
+            showTaskCenter = false
+            showWaterCards = false
+            webTaskMission = null
             showHelp = false
+        }
+    }
+    LaunchedEffect(state.orderCancelMessage) {
+        if (state.orderCancelMessage == "订单已取消") {
+            orderDetail = null
         }
     }
     LaunchedEffect(showScoreRecords, state.tokenPresent) {
@@ -221,6 +264,46 @@ fun OasisApp() {
                     )
                     return@Box
                 }
+                val openWebTask = webTaskMission
+                if (openWebTask != null) {
+                    WebTaskScreen(
+                        mission = openWebTask,
+                        user = state.user,
+                        score = state.score,
+                        onBack = { webTaskMission = null },
+                        onScoreUpdated = { viewModel.refresh() },
+                    )
+                    return@Box
+                }
+                val openMission = detailMission
+                if (openMission != null) {
+                    val activeScore = state.score
+                    MissionDetailScreen(
+                        mission = openMission,
+                        progress = activeScore?.missionProgress(openMission) ?: 0,
+                        total = activeScore?.missionTotal(openMission)
+                            ?: kotlin.math.abs(openMission.limit),
+                        onBack = { detailMission = null },
+                        onOpenWebTask = { webTaskMission = openMission },
+                        claiming = state.scoreBusy,
+                        scoreMessage = state.scoreMessage,
+                        onClearScoreMessage = viewModel::clearScoreMessage,
+                        onDirectClaim = { viewModel.executeTask(openMission) },
+                    )
+                    return@Box
+                }
+                val openWalletDetail = walletDetail
+                if (openWalletDetail != null) {
+                    WalletDetailScreen(
+                        wallet = openWalletDetail,
+                        onBack = { walletDetail = null },
+                        onRecharge = {
+                            walletDetail = null
+                            rechargeWallet = openWalletDetail
+                        },
+                    )
+                    return@Box
+                }
                 val walletToRecharge = rechargeWallet
                 if (walletToRecharge != null) {
                     RechargeScreen(
@@ -229,6 +312,134 @@ fun OasisApp() {
                         ownerId = state.user?.id.orEmpty(),
                         onBack = { rechargeWallet = null },
                         onPaid = { viewModel.refresh() },
+                    )
+                    return@Box
+                }
+                val openOrder = orderDetail
+                if (openOrder != null) {
+                    OrderDetailScreen(
+                        order = openOrder,
+                        cancelling = state.cancellingOrderId == openOrder.id,
+                        cancelMessage = state.orderCancelMessage,
+                        onBack = {
+                            orderDetail = null
+                            viewModel.clearOrderCancelMessage()
+                        },
+                        onCancel = { viewModel.cancelOrder(openOrder) },
+                        onClearCancelMessage = viewModel::clearOrderCancelMessage,
+                    )
+                    return@Box
+                }
+                if (showExchange) {
+                    val exchangeWallets = state.wallets.ifEmpty { listOfNotNull(state.wallet) }
+                    ScoreExchangeScreen(
+                        wallets = exchangeWallets,
+                        availableScore = state.score?.validScore ?: 0,
+                        initialWallet = exchangeWallets.firstOrNull(),
+                        onBack = { showExchange = false },
+                        onChanged = { viewModel.refresh() },
+                    )
+                    return@Box
+                }
+                if (showMirrors) {
+                    GitHubMirrorScreen(onBack = { showMirrors = false })
+                    return@Box
+                }
+                when (settingsPage) {
+                    "appearance" -> {
+                        AppearanceSettingsScreen(
+                            appearance = appearance,
+                            onBack = { settingsPage = null },
+                            onStyleChange = appearanceStore::setStyle,
+                            onDarkModeChange = appearanceStore::setDarkMode,
+                            onDynamicColorChange = appearanceStore::setDynamicColor,
+                            onFluentCoolMicaChange = appearanceStore::setFluentCoolMica,
+                            onMiuixStyleChange = appearanceStore::setMiuixStyle,
+                            seedColor = appearance.seedColor,
+                            onSeedColorChange = appearanceStore::setSeedColor,
+                        )
+                        return@Box
+                    }
+                    "update" -> {
+                        UpdateSettingsScreen(
+                            autoCheckUpdate = state.autoCheckUpdate,
+                            updateChecking = state.updateChecking,
+                            updateMessage = state.updateMessage,
+                            mirrorName = OasisMirrorStore.selectedMirror(application).name,
+                            onBack = { settingsPage = null },
+                            onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
+                            onOpenMirrors = { showMirrors = true },
+                            onCheckUpdate = { viewModel.checkUpdate(manual = true) },
+                            onClearUpdateMessage = viewModel::clearUpdateMessage,
+                        )
+                        return@Box
+                    }
+                    "client" -> {
+                        ClientVersionScreen(onBack = { settingsPage = null })
+                        return@Box
+                    }
+                    "account" -> {
+                        AccountSettingsScreen(
+                            state = state,
+                            onBack = { settingsPage = null },
+                            onReloadSession = viewModel::reloadSession,
+                            onLogout = viewModel::logout,
+                        )
+                        return@Box
+                    }
+                    "support" -> {
+                        SupportAboutScreen(
+                            onBack = { settingsPage = null },
+                            onOpenHelp = {
+                                settingsPage = null
+                                showHelp = true
+                            },
+                            onOpenSupportAuthor = {
+                                runCatching { uriHandler.openUri("https://buymeacoffee.com/skkk") }
+                            },
+                            onOpenPrivacy = {
+                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/clause")
+                            },
+                            onOpenAgreement = {
+                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/agreement")
+                            },
+                            onOpenLicenses = {
+                                settingsPage = null
+                                compliancePage = "licenses"
+                            },
+                            onOpenDisclaimer = {
+                                settingsPage = null
+                                compliancePage = "disclaimer"
+                            },
+                        )
+                        return@Box
+                    }
+                }
+                if (showSignIn) {
+                    SignInScreen(
+                        state = state,
+                        onBack = { showSignIn = false },
+                        onSignIn = viewModel::signIn,
+                        onClearScoreMessage = viewModel::clearScoreMessage,
+                    )
+                    return@Box
+                }
+                if (showTaskCenter) {
+                    TaskCenterScreen(
+                        state = state,
+                        onBack = { showTaskCenter = false },
+                        onOpenMission = { mission -> detailMission = mission },
+                    )
+                    return@Box
+                }
+                if (showWaterCards) {
+                    WaterCardsScreen(
+                        state = state,
+                        onBack = { showWaterCards = false },
+                        onOpenWalletDetail = { wallet -> walletDetail = wallet },
+                        onOpenRecharge = { wallet -> rechargeWallet = wallet },
+                        onMoveWallet = viewModel::moveWallet,
+                        onResetWalletOrder = viewModel::resetWalletOrder,
                     )
                     return@Box
                 }
@@ -361,12 +572,12 @@ fun OasisApp() {
                             pageModifier = pageModifier,
                             onRefresh = viewModel::refresh,
                             onSignIn = viewModel::signIn,
-                            onExecuteTask = viewModel::executeTask,
                             onClearScoreMessage = viewModel::clearScoreMessage,
                             onOpenRecords = { showScoreRecords = true },
-                            onOpenRecharge = { wallet -> rechargeWallet = wallet },
-                            onMoveWallet = viewModel::moveWallet,
-                            onResetWalletOrder = viewModel::resetWalletOrder,
+                            onOpenSignIn = { showSignIn = true },
+                            onOpenTaskCenter = { showTaskCenter = true },
+                            onOpenWaterCards = { showWaterCards = true },
+                            onOpenExchange = { showExchange = true },
                         )
                         2 -> OrdersScreen(
                             state = state,
@@ -375,7 +586,7 @@ fun OasisApp() {
                             onRefresh = viewModel::refresh,
                             onFilterChange = viewModel::setOrderFilterStatus,
                             onLoadMore = viewModel::loadMoreOrders,
-                            onCancelOrder = viewModel::cancelOrder,
+                            onOpenOrderDetail = { order -> orderDetail = order },
                             onClearOrderCancelMessage = viewModel::clearOrderCancelMessage,
                         )
                         3 -> SettingsScreen(
@@ -383,30 +594,12 @@ fun OasisApp() {
                             appearance = appearance,
                             contentPadding = contentPadding,
                             pageModifier = pageModifier,
-                            onStyleChange = appearanceStore::setStyle,
-                            onDarkModeChange = appearanceStore::setDarkMode,
-                            onDynamicColorChange = appearanceStore::setDynamicColor,
-                            onFluentCoolMicaChange = appearanceStore::setFluentCoolMica,
-                            onMiuixStyleChange = appearanceStore::setMiuixStyle,
-                            onReloadSession = viewModel::reloadSession,
-                            onLogout = viewModel::logout,
-                            onOpenPrivacy = {
-                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/clause")
-                            },
-                            onOpenAgreement = {
-                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/agreement")
-                            },
-                            onOpenLicenses = { compliancePage = "licenses" },
-                            onOpenDisclaimer = { compliancePage = "disclaimer" },
-                            onOpenHelp = { showHelp = true },
-                            autoCheckUpdate = state.autoCheckUpdate,
-                            updateChecking = state.updateChecking,
-                            updateMessage = state.updateMessage,
-                            onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
-                            onCheckUpdate = { viewModel.checkUpdate(manual = true) },
-                            onClearUpdateMessage = viewModel::clearUpdateMessage,
-                            seedColor = appearance.seedColor,
-                            onSeedColorChange = appearanceStore::setSeedColor,
+                            mirrorName = OasisMirrorStore.selectedMirror(application).name,
+                            onOpenAppearance = { settingsPage = "appearance" },
+                            onOpenUpdate = { settingsPage = "update" },
+                            onOpenClient = { settingsPage = "client" },
+                            onOpenAccount = { settingsPage = "account" },
+                            onOpenSupport = { settingsPage = "support" },
                         )
                     }
                 }

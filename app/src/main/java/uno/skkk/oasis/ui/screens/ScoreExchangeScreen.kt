@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
@@ -56,11 +55,11 @@ import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
 
 @Composable
-fun ScoreExchangeDialog(
+fun ScoreExchangeScreen(
     wallets: List<OasisWallet>,
     availableScore: Int,
     initialWallet: OasisWallet?,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onChanged: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -85,8 +84,11 @@ fun ScoreExchangeDialog(
     val safeQuantity = quantity.coerceIn(1, maxQuantity.coerceAtLeast(1))
     val total = unit * safeQuantity
 
-    Dialog(onDismissRequest = { if (!submitting) onDismiss() }) {
-        AdaptiveCardSurface(
+    ComplianceScreen(
+        title = "积分兑换",
+        onBack = { if (!submitting) onBack() },
+    ) {
+        OasisPanel(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(20.dp),
         ) {
@@ -122,7 +124,7 @@ fun ScoreExchangeDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        AdaptiveButton(onClick = onDismiss, prominent = true) {
+                        AdaptiveButton(onClick = onBack, prominent = true) {
                             AdaptiveText(
                                 text = "完成",
                                 style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
@@ -195,12 +197,6 @@ fun ScoreExchangeDialog(
                 }
 
                 else -> {
-                    AdaptiveText(
-                        text = "积分兑换",
-                        style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
-                        color = adaptiveOnSurfaceColor(),
-                    )
-                    Spacer(Modifier.height(4.dp))
                     AdaptiveText(
                         text = "可用 $availableScore 积分",
                         style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
@@ -313,7 +309,7 @@ fun ScoreExchangeDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AdaptiveButton(
-                                onClick = onDismiss,
+                                onClick = onBack,
                                 enabled = !submitting,
                             ) {
                                 AdaptiveText(

@@ -66,13 +66,13 @@ fun SettingsGroupHeaderMiuix(text: String) {
 fun SettingsToggleItemMiuix(checked: Boolean, title: String, description: String, icon: ImageVector? = null, onToggle: () -> Unit) {
     SwitchPreference(
         title = title,
-        summary = description,
+        summary = description.takeIf { it.isNotBlank() },
         startAction = {
             if (icon != null) {
                 MiuixIcon(
                     imageVector = resolveMiuixIcon(icon),
                     contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
             }
@@ -115,13 +115,13 @@ fun SettingsNavigationItemMiuix(
 ) {
     ArrowPreference(
         title = title,
-        summary = description,
+        summary = description?.takeIf { it.isNotBlank() },
         startAction = {
             if (icon != null) {
                 MiuixIcon(
                     imageVector = resolveMiuixIcon(icon),
                     contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
             }
@@ -141,14 +141,14 @@ fun SettingsDropdownItemMiuix(
 ) {
     OverlayDropdownPreference(
         title = title,
-        summary = description,
+        summary = description.takeIf { it.isNotBlank() },
         items = items,
         startAction = {
             if (icon != null) {
                 MiuixIcon(
                     imageVector = resolveMiuixIcon(icon),
                     contentDescription = null,
-                    modifier = Modifier.padding(end = 6.dp),
+                    modifier = Modifier.padding(end = 8.dp).size(24.dp),
                     tint = MiuixTheme.colorScheme.onBackground,
                 )
             }

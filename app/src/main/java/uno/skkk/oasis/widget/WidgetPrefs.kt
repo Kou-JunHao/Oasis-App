@@ -124,8 +124,8 @@ object WidgetPrefs {
 
     /** 伪装客户端版本号；未配置时使用与当前 Compose 版 API 一致的 3.1.11。 */
     fun clientVersion(context: Context): String {
-        val cached = prefs(context).getString(KEY_CLIENT_VERSION, null)?.trim().orEmpty()
-        return if (OasisClientVersion.isValidVersion(cached)) cached else DEFAULT_CLIENT_VERSION
+        val effective = OasisClientVersion.current()
+        return if (OasisClientVersion.isValidVersion(effective)) effective else DEFAULT_CLIENT_VERSION
     }
 
     /** 预估水量是否开启显示，默认开启。 */

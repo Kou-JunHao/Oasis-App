@@ -70,18 +70,14 @@ fun OrdersScreen(
     onRefresh: () -> Unit,
     onFilterChange: (Int?) -> Unit,
     onLoadMore: () -> Unit,
-    onCancelOrder: (OasisOrder) -> Unit,
+    onOpenOrderDetail: (OasisOrder) -> Unit,
     onClearOrderCancelMessage: () -> Unit,
 ) {
     var showFilter by remember { mutableStateOf(false) }
-    var detailOrder by remember { mutableStateOf<OasisOrder?>(null) }
     val filter = state.orderFilterStatus
     val palette = OasisThemeTokens.palette
     val orders = remember(state.orders, filter) {
         if (filter == null) state.orders else state.orders.filter { it.status == filter }
-    }
-    LaunchedEffect(state.orderCancelMessage) {
-        if (state.orderCancelMessage == "订单已取消") detailOrder = null
     }
 
     AdaptiveScrollColumn(
@@ -182,7 +178,7 @@ fun OrdersScreen(
                         order = order,
                         onClick = {
                             onClearOrderCancelMessage()
-                            detailOrder = order
+                            onOpenOrderDetail(order)
                         },
                     )
                     if (index < orders.lastIndex) {
@@ -277,19 +273,6 @@ fun OrdersScreen(
         }
     }
 
-    detailOrder?.let { order ->
-        OrderDetailDialog(
-            order = order,
-            cancelling = state.cancellingOrderId == order.id,
-            cancelMessage = state.orderCancelMessage,
-            onDismiss = {
-                detailOrder = null
-                onClearOrderCancelMessage()
-            },
-            onCancel = { onCancelOrder(order) },
-            onClearCancelMessage = onClearOrderCancelMessage,
-        )
-    }
 }
 
 @Composable
@@ -373,11 +356,11 @@ private fun orderStatusColor(status: Int): Color = when (status) {
 }
 
 @Composable
-private fun OrderDetailDialog(
+internal fun OrderDetailScreen(
     order: OasisOrder,
     cancelling: Boolean,
     cancelMessage: String?,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onCancel: () -> Unit,
     onClearCancelMessage: () -> Unit,
 ) {
@@ -396,8 +379,11 @@ private fun OrderDetailDialog(
         error = result.exceptionOrNull()?.message
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        AdaptiveCardSurface(
+    ComplianceScreen(
+        title = "订单详情",
+        onBack = { if (!cancelling) onBack() },
+    ) {
+        OasisPanel(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(20.dp),
         ) {
@@ -491,12 +477,12 @@ private fun OrderDetailDialog(
                     Spacer(Modifier.size(8.dp))
                 }
                 AdaptiveButton(
-                    onClick = onDismiss,
+                    onClick = onBack,
                     enabled = !cancelling,
                     prominent = true,
                 ) {
                     AdaptiveText(
-                        text = "关闭",
+                        text = "返回",
                         style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
                         color = LocalContentColor.current,
                     )
