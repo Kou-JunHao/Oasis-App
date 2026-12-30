@@ -59,7 +59,7 @@ private object OasisAvatarCache {
 }
 
 @Composable
-private fun rememberAvatarBitmap(url: String?): ImageBitmap? {
+internal fun rememberAvatarBitmap(url: String?): ImageBitmap? {
     val safeUrl = url?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
     var bitmap by remember(safeUrl) { mutableStateOf(safeUrl?.let(OasisAvatarCache::get)) }
     LaunchedEffect(safeUrl) {

@@ -4,8 +4,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.runtime.Composable
@@ -37,6 +39,8 @@ fun SettingsScreen(
     onOpenClient: () -> Unit,
     onOpenAccount: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenSupportAuthor: () -> Unit,
 ) {
     val user = state.user
     val modeLabel = when (appearance.darkMode) {
@@ -114,10 +118,25 @@ fun SettingsScreen(
             NativeSettingsSegmentedGroup {
                 item(key = "support") {
                     NativeSettingsNavigationItem(
-                        title = "支持与关于",
-                        description = "帮助 · 协议 · 开源许可 · 版本 ${BuildConfig.VERSION_NAME}",
-                        icon = Icons.Rounded.Info,
+                        title = "支持",
+                        description = "帮助与在线客服 · 协议与合规",
+                        icon = Icons.Rounded.SupportAgent,
                         onClick = onOpenSupport,
+                    )
+                }
+                item(key = "about") {
+                    NativeSettingsNavigationItem(
+                        title = "关于",
+                        description = "版本 ${BuildConfig.VERSION_NAME} · 构建信息",
+                        icon = Icons.Rounded.Info,
+                        onClick = onOpenAbout,
+                    )
+                }
+                item(key = "support_author") {
+                    NativeSettingsNavigationItem(
+                        title = "支持作者",
+                        icon = Icons.Rounded.Favorite,
+                        onClick = onOpenSupportAuthor,
                     )
                 }
             }

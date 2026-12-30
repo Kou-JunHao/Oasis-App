@@ -145,7 +145,11 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     } ?: current.user ?: session.userOrNull(),
                     devices = result.devices?.let { mergeFetchedDevices(current, it) } ?: current.devices,
                     score = result.score ?: current.score,
-                    orders = if (filterMatches) result.orders ?: current.orders else current.orders,
+                    orders = if (filterMatches) {
+                        result.orders?.let(OasisOrderPolicy::sortedNewestFirst) ?: current.orders
+                    } else {
+                        current.orders
+                    },
                     wallet = orderedWallets.firstOrNull() ?: result.wallet ?: current.wallet,
                     wallets = orderedWallets,
                     error = if (silent) current.error else result.error,
@@ -192,7 +196,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                 if (state.orderFilterStatus != status) return@update state
                 if (pageData != null) {
                     state.copy(
-                        orders = pageData.orders,
+                        orders = OasisOrderPolicy.sortedNewestFirst(pageData.orders),
                         ordersTotal = pageData.total,
                         refreshing = false,
                     )
@@ -267,7 +271,9 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     val existingIds = state.orders.map { it.id }.toSet()
                     state.copy(
-                        orders = state.orders + pageData.orders.filterNot { it.id in existingIds },
+                        orders = OasisOrderPolicy.sortedNewestFirst(
+                            state.orders + pageData.orders.filterNot { it.id in existingIds },
+                        ),
                         ordersTotal = pageData.total,
                         ordersLoadingMore = false,
                     )

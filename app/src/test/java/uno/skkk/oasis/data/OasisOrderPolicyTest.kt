@@ -59,4 +59,44 @@ class OasisOrderPolicyTest {
         assertEquals("设备充值", OasisOrderPolicy.productCategoryLabel(7))
         assertEquals("其他订单", OasisOrderPolicy.productCategoryLabel(99))
     }
+
+    @Test
+    fun ordersSortNewestFirstByCreationTimeNotStatusOrUpdateTime() {
+        val orders = listOf(
+            OasisOrder(
+                id = "old-cancelled",
+                message = "已取消充值",
+                ctime = 1_000L,
+                utime = 9_000L,
+                status = 9,
+            ),
+            OasisOrder(
+                id = "new-paid",
+                message = "最近设备消费",
+                ctime = 8_000L,
+                utime = 8_100L,
+                status = 3,
+            ),
+            OasisOrder(
+                id = "middle-refund",
+                message = "退款订单",
+                ctime = 5_000L,
+                utime = 5_100L,
+                status = 3,
+                direction = 2,
+            ),
+            OasisOrder(
+                id = "same-time-b",
+                message = "同时间较小单号",
+                ctime = 5_000L,
+                utime = 5_200L,
+                status = 2,
+            ),
+        )
+        val sorted = OasisOrderPolicy.sortedNewestFirst(orders)
+        assertEquals(
+            listOf("new-paid", "same-time-b", "middle-refund", "old-cancelled"),
+            sorted.map { it.id },
+        )
+    }
 }

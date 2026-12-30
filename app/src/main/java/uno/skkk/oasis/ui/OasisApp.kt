@@ -77,7 +77,9 @@ import uno.skkk.oasis.ui.screens.AccountSettingsScreen
 import uno.skkk.oasis.ui.screens.AppearanceSettingsScreen
 import uno.skkk.oasis.ui.screens.ClientVersionScreen
 import uno.skkk.oasis.ui.screens.SignInScreen
-import uno.skkk.oasis.ui.screens.SupportAboutScreen
+import uno.skkk.oasis.ui.screens.AboutScreen
+import uno.skkk.oasis.ui.screens.SupportAuthorScreen
+import uno.skkk.oasis.ui.screens.SupportScreen
 import uno.skkk.oasis.ui.screens.TaskCenterScreen
 import uno.skkk.oasis.ui.screens.UpdateSettingsScreen
 import uno.skkk.oasis.ui.screens.WaterCardsScreen
@@ -464,14 +466,11 @@ fun OasisApp() {
                         return@Box
                     }
                     "support" -> {
-                        SupportAboutScreen(
+                        SupportScreen(
                             onBack = { settingsPage = null },
                             onOpenHelp = {
                                 helpWebTarget = null
                                 showHelp = true
-                            },
-                            onOpenSupportAuthor = {
-                                runCatching { uriHandler.openUri("https://buymeacoffee.com/skkk") }
                             },
                             onOpenPrivacy = {
                                 legalWebPage = OasisLegalPage.Privacy
@@ -479,11 +478,22 @@ fun OasisApp() {
                             onOpenAgreement = {
                                 legalWebPage = OasisLegalPage.Agreement
                             },
-                            onOpenLicenses = {
-                                compliancePage = "licenses"
-                            },
-                            onOpenDisclaimer = {
-                                compliancePage = "disclaimer"
+                        )
+                        return@Box
+                    }
+                    "about" -> {
+                        AboutScreen(
+                            onBack = { settingsPage = null },
+                            onOpenLicenses = { compliancePage = "licenses" },
+                            onOpenDisclaimer = { compliancePage = "disclaimer" },
+                        )
+                        return@Box
+                    }
+                    "support_author" -> {
+                        SupportAuthorScreen(
+                            onBack = { settingsPage = null },
+                            onOpenCoffee = {
+                                runCatching { uriHandler.openUri("https://buymeacoffee.com/skkk") }
                             },
                         )
                         return@Box
@@ -682,10 +692,12 @@ fun OasisApp() {
                             mirrorName = OasisMirrorStore.selectedMirror(application).name,
                             onOpenAppearance = { settingsPage = "appearance" },
                             onOpenUpdate = { settingsPage = "update" },
-                            onOpenClient = { settingsPage = "client" },
-                            onOpenAccount = { settingsPage = "account" },
-                            onOpenSupport = { settingsPage = "support" },
-                        )
+                    onOpenClient = { settingsPage = "client" },
+                    onOpenAccount = { settingsPage = "account" },
+                    onOpenSupport = { settingsPage = "support" },
+                    onOpenAbout = { settingsPage = "about" },
+                    onOpenSupportAuthor = { settingsPage = "support_author" },
+                )
                     }
                 }
             }

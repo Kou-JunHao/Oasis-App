@@ -226,6 +226,17 @@ data class OasisOrdersPage(
 )
 
 object OasisOrderPolicy {
+    /**
+     * 订单统一按创建时间倒序展示（最新在前）；创建时间缺失时回退更新时间。
+     * 不按状态/更新时间重排，避免已取消或改状态的旧订单被顶到最前。
+     */
+    fun sortedNewestFirst(orders: List<OasisOrder>): List<OasisOrder> =
+        orders.sortedWith(
+            compareByDescending<OasisOrder> { it.ctime.takeIf { created -> created > 0L } ?: it.utime }
+                .thenByDescending { it.utime }
+                .thenByDescending { it.id },
+        )
+
     /** 仅未付款(1)与待确认(2)允许尝试取消；已付款/已完成订单不提供入口。 */
     fun canCancel(status: Int): Boolean = status == 1 || status == 2
 

@@ -1,6 +1,6 @@
 # 第三方开源库与参考项目许可
 
-本文件对应 `kotlin-compose` 分支（Kotlin + Jetpack Compose 版本）。完整许可文本见 `LICENSES/`。
+本文件对应当前 `main` 分支（Kotlin + Jetpack Compose 版本）。完整许可文本见 `LICENSES/`。
 
 ## Android / Kotlin 基础库
 

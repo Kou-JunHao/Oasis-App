@@ -1,22 +1,21 @@
 package uno.skkk.oasis.ui.screens
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsItem
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsNavigationItem
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsSegmentedGroup
@@ -29,17 +28,14 @@ import io.github.xiaotong6666.uihelper.mode.UiMode
 import uno.skkk.oasis.BuildConfig
 
 @Composable
-fun SupportAboutScreen(
+fun SupportScreen(
     onBack: () -> Unit,
     onOpenHelp: () -> Unit,
-    onOpenSupportAuthor: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenAgreement: () -> Unit,
-    onOpenLicenses: () -> Unit,
-    onOpenDisclaimer: () -> Unit,
 ) {
     ComplianceScreen(
-        title = "支持与关于",
+        title = "支持",
         onBack = onBack,
         horizontalPadding = if (LocalUiMode.current == UiMode.Glasmio) 16.dp else 0.dp,
     ) {
@@ -51,14 +47,6 @@ fun SupportAboutScreen(
                         description = "帮助与在线客服",
                         icon = Icons.Rounded.HelpOutline,
                         onClick = onOpenHelp,
-                    )
-                }
-                item(key = "support_author") {
-                    NativeSettingsNavigationItem(
-                        title = "支持作者",
-                        description = "Buy Me a Coffee",
-                        icon = Icons.Rounded.Favorite,
-                        onClick = onOpenSupportAuthor,
                     )
                 }
             }
@@ -80,23 +68,22 @@ fun SupportAboutScreen(
                         onClick = onOpenAgreement,
                     )
                 }
-                item(key = "licenses") {
-                    NativeSettingsNavigationItem(
-                        title = "开源许可",
-                        icon = Icons.Rounded.Info,
-                        onClick = onOpenLicenses,
-                    )
-                }
-                item(key = "disclaimer") {
-                    NativeSettingsNavigationItem(
-                        title = "免责声明",
-                        icon = Icons.Rounded.Info,
-                        onClick = onOpenDisclaimer,
-                    )
-                }
             }
         }
+    }
+}
 
+@Composable
+fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onOpenDisclaimer: () -> Unit,
+) {
+    ComplianceScreen(
+        title = "关于",
+        onBack = onBack,
+        horizontalPadding = if (LocalUiMode.current == UiMode.Glasmio) 16.dp else 0.dp,
+    ) {
         SettingsSection(title = "关于") {
             NativeSettingsSegmentedGroup {
                 item(key = "app") {
@@ -164,6 +151,25 @@ fun SupportAboutScreen(
                                 color = adaptiveSecondaryTextColor(),
                             )
                         },
+                    )
+                }
+            }
+        }
+
+        SettingsSection(title = "协议与合规") {
+            NativeSettingsSegmentedGroup {
+                item(key = "licenses") {
+                    NativeSettingsNavigationItem(
+                        title = "开源许可",
+                        icon = Icons.Rounded.Info,
+                        onClick = onOpenLicenses,
+                    )
+                }
+                item(key = "disclaimer") {
+                    NativeSettingsNavigationItem(
+                        title = "免责声明",
+                        icon = Icons.Rounded.Info,
+                        onClick = onOpenDisclaimer,
                     )
                 }
             }

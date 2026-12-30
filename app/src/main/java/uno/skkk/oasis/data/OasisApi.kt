@@ -674,7 +674,10 @@ class OasisApi(
             }
             else -> orders.size
         }
-        return OasisOrdersPage(orders = orders, total = total)
+        return OasisOrdersPage(
+            orders = OasisOrderPolicy.sortedNewestFirst(orders),
+            total = total,
+        )
     }
 
     fun fetchOrderDetail(orderId: String): OasisOrderDetail? {
