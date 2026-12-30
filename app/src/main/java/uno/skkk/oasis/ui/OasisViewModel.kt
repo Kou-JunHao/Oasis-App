@@ -33,6 +33,7 @@ import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisUser
 import uno.skkk.oasis.data.OasisUpdateChecker
 import uno.skkk.oasis.data.OasisMirrorStore
+import uno.skkk.oasis.data.OasisOrderPolicy
 import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
 import java.time.LocalDate
@@ -141,6 +142,46 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setOrderFilterStatus(status: Int?) {
         _state.update { it.copy(orderFilterStatus = status) }
+    }
+
+    fun clearOrderCancelMessage() {
+        _state.update { it.copy(orderCancelMessage = null) }
+    }
+
+    fun cancelOrder(order: OasisOrder) {
+        val current = _state.value
+        if (current.cancellingOrderId != null) return
+        if (!OasisOrderPolicy.canCancel(order.status)) {
+            _state.update { it.copy(orderCancelMessage = "当前订单状态不可取消") }
+            return
+        }
+        _state.update {
+            it.copy(cancellingOrderId = order.id, orderCancelMessage = null)
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.cancelOrder(order.id) }
+            }
+            if (result.isSuccess) {
+                _state.update { s ->
+                    s.copy(
+                        cancellingOrderId = null,
+                        orderCancelMessage = "订单已取消",
+                        orders = s.orders.map { item ->
+                            if (item.id == order.id) item.copy(status = 9) else item
+                        },
+                    )
+                }
+                refresh(silent = true)
+            } else {
+                _state.update {
+                    it.copy(
+                        cancellingOrderId = null,
+                        orderCancelMessage = result.exceptionOrNull()?.message ?: "取消订单失败",
+                    )
+                }
+            }
+        }
     }
 
     private var loadedOrdersPage = 0

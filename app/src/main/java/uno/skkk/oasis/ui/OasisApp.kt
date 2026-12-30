@@ -375,6 +375,8 @@ fun OasisApp() {
                             onRefresh = viewModel::refresh,
                             onFilterChange = viewModel::setOrderFilterStatus,
                             onLoadMore = viewModel::loadMoreOrders,
+                            onCancelOrder = viewModel::cancelOrder,
+                            onClearOrderCancelMessage = viewModel::clearOrderCancelMessage,
                         )
                         3 -> SettingsScreen(
                             state = state,

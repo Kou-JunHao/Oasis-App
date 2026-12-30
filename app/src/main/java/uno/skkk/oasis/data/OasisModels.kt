@@ -129,6 +129,11 @@ data class OasisOrdersPage(
     val total: Int,
 )
 
+object OasisOrderPolicy {
+    /** 仅未付款(1)与待确认(2)允许尝试取消；已付款/已完成订单不提供入口。 */
+    fun canCancel(status: Int): Boolean = status == 1 || status == 2
+}
+
 data class OasisOrderDetail(
     val id: String = "",
     val message: String = "",
@@ -195,6 +200,8 @@ data class OasisUiState(
     val ordersTotal: Int = 0,
     val ordersLoadingMore: Boolean = false,
     val walletOrder: List<String> = emptyList(),
+    val cancellingOrderId: String? = null,
+    val orderCancelMessage: String? = null,
 )
 
 data class OasisLoginState(

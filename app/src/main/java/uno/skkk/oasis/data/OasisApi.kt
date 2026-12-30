@@ -454,6 +454,16 @@ class OasisApi(
         )
     }
 
+    /**
+     * 取消订单（旧 Oasis 使用 bill/cancel；不在官方 3.1.11 Retrofit 清单中）。
+     * 仅调用方确认状态为未付款/待确认时使用，失败会抛出 OasisApiException 供界面提示。
+     */
+    fun cancelOrder(orderId: String) {
+        if (orderId.isBlank()) throw OasisApiException("订单号为空")
+        val body = JsonObject().apply { addProperty("id", orderId) }
+        postJson("api/v1/bill/cancel", auth = true, body = body)
+    }
+
     fun fetchWalletDetail(walletId: String): OasisWalletDetail? {
         val data = get("api/v1/acc/wallet/detail", mapOf("id" to walletId)).obj("data") ?: return null
         val ep = data.obj("ep")

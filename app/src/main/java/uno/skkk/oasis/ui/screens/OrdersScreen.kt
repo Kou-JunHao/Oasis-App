@@ -57,6 +57,7 @@ import kotlinx.coroutines.withContext
 import uno.skkk.oasis.data.OasisApi
 import uno.skkk.oasis.data.OasisOrder
 import uno.skkk.oasis.data.OasisOrderDetail
+import uno.skkk.oasis.data.OasisOrderPolicy
 import uno.skkk.oasis.data.OasisSession
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
@@ -69,6 +70,8 @@ fun OrdersScreen(
     onRefresh: () -> Unit,
     onFilterChange: (Int?) -> Unit,
     onLoadMore: () -> Unit,
+    onCancelOrder: (OasisOrder) -> Unit,
+    onClearOrderCancelMessage: () -> Unit,
 ) {
     var showFilter by remember { mutableStateOf(false) }
     var detailOrder by remember { mutableStateOf<OasisOrder?>(null) }
@@ -77,12 +80,19 @@ fun OrdersScreen(
     val orders = remember(state.orders, filter) {
         if (filter == null) state.orders else state.orders.filter { it.status == filter }
     }
+    LaunchedEffect(state.orderCancelMessage) {
+        if (state.orderCancelMessage == "订单已取消") detailOrder = null
+    }
 
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
         modifier = pageModifier.fillMaxSize(),
         verticalSpacing = 10.dp,
     ) {
+        val cancelMessage = state.orderCancelMessage
+        if (cancelMessage != null) {
+            InfoBanner(message = cancelMessage, onClick = onClearOrderCancelMessage)
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -168,7 +178,13 @@ fun OrdersScreen(
         if (orders.isNotEmpty()) {
             OasisPanel(modifier = Modifier.fillMaxWidth()) {
                 orders.forEachIndexed { index, order ->
-                    OrderRow(order = order, onClick = { detailOrder = order })
+                    OrderRow(
+                        order = order,
+                        onClick = {
+                            onClearOrderCancelMessage()
+                            detailOrder = order
+                        },
+                    )
                     if (index < orders.lastIndex) {
                         OasisRowDivider(startInset = 68)
                     }
@@ -262,7 +278,17 @@ fun OrdersScreen(
     }
 
     detailOrder?.let { order ->
-        OrderDetailDialog(order = order, onDismiss = { detailOrder = null })
+        OrderDetailDialog(
+            order = order,
+            cancelling = state.cancellingOrderId == order.id,
+            cancelMessage = state.orderCancelMessage,
+            onDismiss = {
+                detailOrder = null
+                onClearOrderCancelMessage()
+            },
+            onCancel = { onCancelOrder(order) },
+            onClearCancelMessage = onClearOrderCancelMessage,
+        )
     }
 }
 
@@ -349,7 +375,11 @@ private fun orderStatusColor(status: Int): Color = when (status) {
 @Composable
 private fun OrderDetailDialog(
     order: OasisOrder,
+    cancelling: Boolean,
+    cancelMessage: String?,
     onDismiss: () -> Unit,
+    onCancel: () -> Unit,
+    onClearCancelMessage: () -> Unit,
 ) {
     val context = LocalContext.current
     val session = remember(context) { OasisSession(context.applicationContext) }
@@ -357,6 +387,7 @@ private fun OrderDetailDialog(
     var detail by remember(order.id) { mutableStateOf<OasisOrderDetail?>(null) }
     var loading by remember(order.id) { mutableStateOf(true) }
     var error by remember(order.id) { mutableStateOf<String?>(null) }
+    var confirmCancel by remember(order.id) { mutableStateOf(false) }
 
     LaunchedEffect(order.id) {
         val result = withContext(Dispatchers.IO) { runCatching { api.fetchOrderDetail(order.id) } }
@@ -387,9 +418,10 @@ private fun OrderDetailDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val status = shown?.status ?: order.status
                 StatusChip(
-                    label = orderStatusText(shown?.status ?: order.status),
-                    color = orderStatusColor(shown?.status ?: order.status),
+                    label = orderStatusText(status),
+                    color = orderStatusColor(status),
                 )
                 AdaptiveText(
                     text = formatDateTime(shown?.ctime ?: order.ctime),
@@ -416,6 +448,11 @@ private fun OrderDetailDialog(
                 Spacer(Modifier.height(10.dp))
                 InfoBanner(message = errorMessage)
             }
+            val cancelError = cancelMessage?.takeIf { it.isNotBlank() && it != "订单已取消" }
+            if (cancelError != null) {
+                Spacer(Modifier.height(10.dp))
+                InfoBanner(message = cancelError, onClick = onClearCancelMessage)
+            }
             val orderId = shown?.id?.takeIf { it.isNotBlank() } ?: order.id
             if (orderId.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -437,13 +474,85 @@ private fun OrderDetailDialog(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                AdaptiveButton(onClick = onDismiss, prominent = true) {
+                val status = shown?.status ?: order.status
+                if (OasisOrderPolicy.canCancel(status) && cancelMessage != "订单已取消") {
+                    AdaptiveButton(
+                        onClick = { confirmCancel = true },
+                        enabled = !cancelling && !loading,
+                    ) {
+                        AdaptiveText(
+                            text = if (cancelling) "取消中…" else "取消订单",
+                            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                            color = LocalContentColor.current,
+                        )
+                    }
+                    Spacer(Modifier.size(8.dp))
+                }
+                AdaptiveButton(
+                    onClick = onDismiss,
+                    enabled = !cancelling,
+                    prominent = true,
+                ) {
                     AdaptiveText(
                         text = "关闭",
                         style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
                         color = LocalContentColor.current,
                     )
+                }
+            }
+        }
+    }
+
+    if (confirmCancel) {
+        Dialog(onDismissRequest = { if (!cancelling) confirmCancel = false }) {
+            AdaptiveCardSurface(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(20.dp),
+            ) {
+                AdaptiveText(
+                    text = "确认取消订单",
+                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
+                    color = adaptiveOnSurfaceColor(),
+                )
+                Spacer(Modifier.height(8.dp))
+                AdaptiveText(
+                    text = "订单「${order.message.ifBlank { "订单" }}」将被取消，操作不可恢复。",
+                    style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
+                    color = adaptiveSecondaryTextColor(),
+                )
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AdaptiveButton(
+                        onClick = { confirmCancel = false },
+                        enabled = !cancelling,
+                    ) {
+                        AdaptiveText(
+                            text = "暂不",
+                            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                            color = LocalContentColor.current,
+                        )
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    AdaptiveButton(
+                        onClick = {
+                            confirmCancel = false
+                            onCancel()
+                        },
+                        enabled = !cancelling,
+                        prominent = true,
+                    ) {
+                        AdaptiveText(
+                            text = "确认取消",
+                            style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                            color = LocalContentColor.current,
+                        )
+                    }
                 }
             }
         }
