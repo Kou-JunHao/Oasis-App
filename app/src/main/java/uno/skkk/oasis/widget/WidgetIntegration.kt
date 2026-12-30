@@ -45,6 +45,12 @@ object WidgetIntegration {
     ): String {
         val name = displayName(device, notes)
         WidgetPrefs.setDefaultDevice(context, device.id, name)
+        WidgetPrefs.updateWidgetState(
+            context,
+            online = device.online,
+            running = device.running == true,
+        )
+        WidgetPrefs.refreshWidgets(context)
         return name
     }
 
@@ -86,8 +92,22 @@ object WidgetIntegration {
             return
         }
         val desiredName = displayName(match, notes)
-        if (WidgetPrefs.storedDeviceName(context) != desiredName) {
+        val nameChanged = WidgetPrefs.storedDeviceName(context) != desiredName
+        if (nameChanged) {
             WidgetPrefs.setDefaultDevice(context, currentId, desiredName)
+        }
+        val state = WidgetPrefs.readState(context)
+        val onlineChanged = state.online != match.online
+        val runningChanged = state.running != (match.running == true)
+        if (onlineChanged || runningChanged) {
+            WidgetPrefs.updateWidgetState(
+                context,
+                online = match.online,
+                running = match.running == true,
+            )
+        }
+        if (nameChanged || onlineChanged || runningChanged) {
+            WidgetPrefs.refreshWidgets(context)
         }
     }
 

@@ -2,15 +2,31 @@
 <resources>
     <!-- 桌面小部件 -->
     <string name="widget_label">接水控制</string>
-    <string name="widget_title">出水控制</string>
-    <string name="widget_action_configure">点击设置</string>
-    <string name="widget_action_start">启动设备</string>
+    <string name="widget_description">查看设备状态，并在桌面快速启动或停止接水</string>
+    <string name="widget_title">Oasis 接水</string>
+    <string name="widget_action_configure">去设置</string>
+    <string name="widget_action_start">启动接水</string>
+    <string name="widget_action_stop">停止出水</string>
+    <string name="widget_action_refresh">刷新</string>
     <string name="widget_status_unconfigured">未配置 · 点击设置</string>
-    <string name="widget_status_ready">点击按钮启动接水</string>
+    <string name="widget_status_ready">设备在线，可以开始接水</string>
     <string name="widget_status_login_required">请先登录并选择设备</string>
-    <string name="widget_status_starting">设备启动中…</string>
-    <string name="widget_status_monitoring">已有接水会话正在监测</string>
+    <string name="widget_status_offline">设备离线</string>
+    <string name="widget_status_unknown">点击刷新获取设备状态</string>
+    <string name="widget_status_starting">正在启动接水…</string>
+    <string name="widget_status_stopping">正在停止出水…</string>
+    <string name="widget_status_monitoring">正在接水</string>
+    <string name="widget_status_running">设备运行中</string>
+    <string name="widget_status_stopped">已停止出水</string>
     <string name="widget_status_failed">启动失败，请稍后重试</string>
+    <string name="widget_status_refresh_failed">刷新失败：%1$s</string>
+    <string name="widget_status_login_expired">登录已过期，请打开 Oasis 重新登录</string>
+    <string name="widget_status_no_device">未选择默认设备</string>
+    <string name="widget_status_open_app">打开 Oasis</string>
+    <string name="widget_status_updated">更新于 %1$s</string>
+    <string name="widget_status_liters">已出水 %1$s</string>
+    <string name="widget_status_monitoring_detail">已出水 %1$s · 接水监测中</string>
+    <string name="widget_status_last_result">上次接水：%1$s</string>
 
     <!-- 快捷设置磁贴 -->
     <string name="tile_label">启动设备</string>

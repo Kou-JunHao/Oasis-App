@@ -34,12 +34,12 @@ class OasisTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTile(Tile.STATE_INACTIVE, defaultLabel())
+        updateTileFromState()
     }
 
     override fun onTileAdded() {
         super.onTileAdded()
-        updateTile(Tile.STATE_INACTIVE, defaultLabel())
+        updateTileFromState()
     }
 
     override fun onDestroy() {
@@ -56,16 +56,34 @@ class OasisTileService : TileService() {
             return
         }
 
+        val state = WidgetPrefs.readState(this)
+        val monitoring = state.monitoring &&
+            (WaterMonitorService.isMonitoring() || WaterMonitorService.isStarting())
+        val running = state.running || monitoring
+        if (running || monitoring) {
+            val ok = WaterMonitorService.stopDeviceAndMonitor(this, WidgetPrefs.deviceId(this))
+            if (ok) {
+                updateTile(Tile.STATE_ACTIVE, getString(R.string.widget_status_stopping), WidgetPrefs.deviceName(this))
+                mainHandler.postDelayed({ updateTileFromState() }, RESET_DELAY_MILLIS)
+            } else {
+                Toast.makeText(this, R.string.widget_status_failed, Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
         when (WaterMonitorService.startDefaultDevice(this)) {
             WaterMonitorService.RESULT_STARTED -> {
-                updateTile(Tile.STATE_ACTIVE, getString(R.string.tile_status_starting))
-                mainHandler.postDelayed(
-                    { updateTile(Tile.STATE_INACTIVE, defaultLabel()) },
-                    RESET_DELAY_MILLIS,
+                updateTile(
+                    Tile.STATE_ACTIVE,
+                    getString(R.string.tile_status_starting),
+                    WidgetPrefs.deviceName(this),
                 )
+                mainHandler.postDelayed({ updateTileFromState() }, RESET_DELAY_MILLIS)
             }
-            WaterMonitorService.RESULT_ALREADY_RUNNING ->
+            WaterMonitorService.RESULT_ALREADY_RUNNING -> {
                 Toast.makeText(this, R.string.widget_status_monitoring, Toast.LENGTH_SHORT).show()
+                updateTileFromState()
+            }
             WaterMonitorService.RESULT_NOT_READY -> {
                 Toast.makeText(this, R.string.widget_status_login_required, Toast.LENGTH_SHORT).show()
                 openApp()
@@ -75,17 +93,38 @@ class OasisTileService : TileService() {
         }
     }
 
+    private fun updateTileFromState() {
+        val ready = WidgetPrefs.isReady(this)
+        val state = WidgetPrefs.readState(this)
+        val monitoring = state.monitoring &&
+            (WaterMonitorService.isMonitoring() || WaterMonitorService.isStarting())
+        val running = state.running || monitoring
+        val label = when {
+            !ready -> defaultLabel()
+            monitoring -> getString(R.string.widget_status_monitoring)
+            running -> getString(R.string.widget_action_stop)
+            else -> getString(R.string.widget_action_start)
+        }
+        val subtitle = when {
+            !ready -> getString(R.string.widget_status_login_required)
+            monitoring -> "${WidgetPrefs.deviceName(this)} · 接水中"
+            running -> "${WidgetPrefs.deviceName(this)} · 运行中"
+            else -> WidgetPrefs.deviceName(this)
+        }
+        updateTile(
+            if (running || monitoring) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE,
+            label,
+            subtitle,
+        )
+    }
+
     /** 更新磁贴状态、文案与副标题。 */
-    private fun updateTile(state: Int, label: String) {
+    private fun updateTile(state: Int, label: String, subtitle: String) {
         val tile = qsTile ?: return
         tile.state = state
         tile.label = label
         // Tile.setSubtitle 从 Android 10 (API 29) 开始提供，恰好是当前 minSdk。
-        tile.subtitle = if (WidgetPrefs.isReady(this)) {
-            WidgetPrefs.deviceName(this)
-        } else {
-            getString(R.string.widget_status_login_required)
-        }
+        tile.subtitle = subtitle
         tile.icon = Icon.createWithResource(this, R.drawable.ic_water_drop)
         tile.updateTile()
     }

@@ -40,6 +40,7 @@ class WaterMonitorService : Service() {
 
         private const val ACTION_START = "uno.skkk.oasis.widget.ACTION_MONITOR_START"
         private const val ACTION_STOP = "uno.skkk.oasis.widget.ACTION_MONITOR_STOP"
+        private const val ACTION_STOP_DEVICE = "uno.skkk.oasis.widget.ACTION_MONITOR_STOP_DEVICE"
         private const val EXTRA_DEVICE_ID = "extra_device_id"
 
         private const val CHANNEL_ID = "oasis_water_monitor"
@@ -103,6 +104,27 @@ class WaterMonitorService : Service() {
         /** 当前是否正在监测，供界面显示状态用。 */
         fun isMonitoring(): Boolean = activeSession.get() != 0L
 
+        /** 是否正在拉起监测服务。 */
+        fun isStarting(): Boolean = startingSession.get() != 0L
+
+        /** 停止出水并结束监测（小部件/磁贴的停止按钮）。 */
+        fun stopDeviceAndMonitor(context: Context, deviceId: String): Boolean {
+            if (!WidgetPrefs.isReady(context)) return false
+            val id = deviceId.trim()
+            if (id.isEmpty()) return false
+            return try {
+                val intent = Intent(context, WaterMonitorService::class.java).apply {
+                    action = ACTION_STOP_DEVICE
+                    putExtra(EXTRA_DEVICE_ID, id)
+                }
+                ContextCompat.startForegroundService(context, intent)
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "stopDeviceAndMonitor failed: ${e.message}")
+                false
+            }
+        }
+
         /** 停止监测（不结束出水，只是不再记录）。 */
         fun requestStop(context: Context) {
             if (activeSession.get() == 0L && startingSession.get() == 0L) return
@@ -150,6 +172,33 @@ class WaterMonitorService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             cancelCurrent()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_STOP_DEVICE) {
+            val deviceId = intent.getStringExtra(EXTRA_DEVICE_ID)?.trim().orEmpty()
+            if (deviceId.isEmpty()) return START_NOT_STICKY
+            val token = sessionSequence.incrementAndGet()
+            sessionToken = token
+            cancelled = false
+            activeSession.set(token)
+            startingSession.set(0)
+            val foregroundReady = startForegroundCompat(
+                buildNotification(
+                    title = getString(R.string.water_notification_done),
+                    text = getString(R.string.widget_status_stopping),
+                    ongoing = true,
+                ),
+            )
+            if (!foregroundReady) {
+                finishSilently(token)
+                return START_NOT_STICKY
+            }
+            worker?.interrupt()
+            val thread = Thread({ runStopDevice(deviceId, token) }, "oasis-water-stop").apply {
+                isDaemon = true
+            }
+            worker = thread
+            thread.start()
             return START_NOT_STICKY
         }
 
@@ -209,6 +258,8 @@ class WaterMonitorService : Service() {
         sessionToken = 0L
         activeSession.set(0)
         startingSession.set(0)
+        WidgetPrefs.updateWidgetState(this, monitoring = false)
+        OasisWidgetProvider.refreshAll(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -240,11 +291,22 @@ class WaterMonitorService : Service() {
                         token,
                         getString(R.string.water_notification_done),
                         friendly.ifEmpty { getString(R.string.widget_status_failed) },
+                        widgetStatus = friendly.ifEmpty { getString(R.string.widget_status_failed) },
+                        liters = 0.0,
                     )
                     return
                 }
             }
 
+            WidgetPrefs.updateWidgetState(
+                this,
+                statusText = getString(R.string.widget_status_monitoring),
+                online = true,
+                running = true,
+                monitoring = true,
+                liters = 0.0,
+            )
+            OasisWidgetProvider.refreshAll(this)
             updateNotification(
                 token,
                 getString(R.string.water_notification_title),
@@ -272,6 +334,14 @@ class WaterMonitorService : Service() {
                         getString(R.string.water_notification_title),
                         "已出水 ${formatLitres(delta)}，结束后自动结算",
                     )
+                    WidgetPrefs.updateWidgetState(
+                        this,
+                        statusText = getString(R.string.widget_status_monitoring),
+                        monitoring = true,
+                        running = true,
+                        liters = delta,
+                    )
+                    OasisWidgetProvider.refreshAll(this)
                 }
 
                 if (sinceScorePoll >= SCORE_POLL_INTERVAL_MILLIS) {
@@ -292,6 +362,13 @@ class WaterMonitorService : Service() {
             if (consumption != null) {
                 finishWithConsumption(token, consumption, lastOut - baselineOut)
             } else {
+                WidgetPrefs.updateWidgetState(
+                    this,
+                    statusText = getString(R.string.widget_status_stopped),
+                    monitoring = false,
+                    running = false,
+                )
+                OasisWidgetProvider.refreshAll(this)
                 finishSilently(token)
             }
         } catch (e: Exception) {
@@ -300,8 +377,51 @@ class WaterMonitorService : Service() {
                     token,
                     getString(R.string.water_notification_done),
                     "监测中断：${e.message ?: "未知错误"}",
+                    widgetStatus = "监测中断：${e.message ?: "未知错误"}",
                 )
             }
+        }
+    }
+
+    /** 停止出水并更新小部件状态。 */
+    private fun runStopDevice(deviceId: String, token: Long) {
+        try {
+            val result = OasisApi.stopDevice(this, deviceId)
+            if (!isActive(token)) return
+            val ok = result.ok || result.code == -2
+            val message = if (ok) {
+                getString(R.string.widget_status_stopped)
+            } else {
+                getString(
+                    R.string.widget_status_refresh_failed,
+                    result.message.ifBlank { "停止失败" },
+                )
+            }
+            WidgetPrefs.updateWidgetState(
+                this,
+                statusText = message,
+                online = if (ok) true else null,
+                running = false,
+                monitoring = false,
+            )
+            OasisWidgetProvider.refreshAll(this)
+            if (!ok) notifyResult(getString(R.string.water_notification_done), message)
+        } catch (e: Exception) {
+            if (isActive(token)) {
+                val message = getString(
+                    R.string.widget_status_refresh_failed,
+                    e.message ?: "停止失败",
+                )
+                WidgetPrefs.updateWidgetState(
+                    this,
+                    statusText = message,
+                    running = false,
+                    monitoring = false,
+                )
+                OasisWidgetProvider.refreshAll(this)
+            }
+        } finally {
+            if (isActive(token)) finishSilently(token)
         }
     }
 
@@ -370,12 +490,32 @@ class WaterMonitorService : Service() {
         val visible = WidgetPrefs.estimateVisible(this)
         val prefix = if (realLiters >= 0.1) "已出水 ${formatLitres(realLiters)} · " else ""
         val text = prefix + consumption.completionText(ratio, visible)
-        finishWithMessage(token, getString(R.string.water_notification_done), text)
+        finishWithMessage(
+            token,
+            getString(R.string.water_notification_done),
+            text,
+            widgetStatus = text,
+            liters = realLiters,
+        )
     }
 
-    private fun finishWithMessage(token: Long, title: String, text: String) {
+    private fun finishWithMessage(
+        token: Long,
+        title: String,
+        text: String,
+        widgetStatus: String = text,
+        liters: Double? = null,
+    ) {
         if (!isActive(token)) return
         notifyResult(title, text)
+        WidgetPrefs.updateWidgetState(
+            this,
+            statusText = widgetStatus,
+            running = false,
+            monitoring = false,
+            liters = liters,
+        )
+        OasisWidgetProvider.refreshAll(this)
         finishSilently(token)
     }
 
@@ -384,6 +524,8 @@ class WaterMonitorService : Service() {
         sessionToken = 0L
         activeSession.compareAndSet(token, 0)
         startingSession.set(0)
+        WidgetPrefs.updateWidgetState(this, monitoring = false)
+        OasisWidgetProvider.refreshAll(this)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

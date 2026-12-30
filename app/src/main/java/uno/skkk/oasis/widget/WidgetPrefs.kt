@@ -6,6 +6,16 @@ import org.json.JSONObject
 import uno.skkk.oasis.data.OasisWaterEstimate
 import uno.skkk.oasis.data.OasisClientVersion
 
+data class OasisWidgetState(
+    val deviceId: String = "",
+    val online: Boolean? = null,
+    val running: Boolean = false,
+    val monitoring: Boolean = false,
+    val liters: Double = 0.0,
+    val statusText: String = "",
+    val updatedAt: Long = 0L,
+)
+
 /**
  * 原生小部件 / 快捷设置磁贴 / 接水监测服务读取 Compose 侧状态。
  *
@@ -23,6 +33,7 @@ import uno.skkk.oasis.data.OasisClientVersion
  */
 object WidgetPrefs {
     private const val PREFS_NAME = "oasis_prefs"
+    private const val STATE_PREFS_NAME = "oasis_widget_state"
 
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"
@@ -34,6 +45,13 @@ object WidgetPrefs {
     private const val KEY_ESTIMATE_VISIBLE = "water_estimate_visible"
     private const val KEY_ESTIMATE_AMOUNT = "water_estimate_amount_yuan"
     private const val KEY_ESTIMATE_VOLUME = "water_estimate_volume_ml"
+    private const val KEY_STATE_DEVICE_ID = "device_id"
+    private const val KEY_STATE_ONLINE = "online"
+    private const val KEY_STATE_RUNNING = "running"
+    private const val KEY_STATE_MONITORING = "monitoring"
+    private const val KEY_STATE_LITERS = "liters"
+    private const val KEY_STATE_STATUS = "status_text"
+    private const val KEY_STATE_UPDATED_AT = "updated_at"
 
     private const val DEFAULT_AMOUNT_YUAN = OasisWaterEstimate.DEFAULT_AMOUNT_YUAN
     private const val DEFAULT_VOLUME_ML = OasisWaterEstimate.DEFAULT_VOLUME_ML
@@ -46,6 +64,58 @@ object WidgetPrefs {
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun statePrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** 读取小部件缓存状态；默认设备已切换时丢弃旧设备状态。 */
+    fun readState(context: Context): OasisWidgetState {
+        val p = statePrefs(context)
+        val currentId = deviceId(context)
+        val storedId = p.getString(KEY_STATE_DEVICE_ID, null)?.trim().orEmpty()
+        if (storedId.isNotEmpty() && currentId.isNotEmpty() && storedId != currentId) {
+            return OasisWidgetState(deviceId = currentId)
+        }
+        val online = when (p.getInt(KEY_STATE_ONLINE, -1)) {
+            1 -> true
+            0 -> false
+            else -> null
+        }
+        return OasisWidgetState(
+            deviceId = storedId.ifEmpty { currentId },
+            online = online,
+            running = p.getBoolean(KEY_STATE_RUNNING, false),
+            monitoring = p.getBoolean(KEY_STATE_MONITORING, false),
+            liters = p.getString(KEY_STATE_LITERS, null)?.toDoubleOrNull() ?: 0.0,
+            statusText = p.getString(KEY_STATE_STATUS, "").orEmpty(),
+            updatedAt = p.getLong(KEY_STATE_UPDATED_AT, 0L),
+        )
+    }
+
+    /** 更新小部件缓存状态；只写入传入的非空字段。 */
+    fun updateWidgetState(
+        context: Context,
+        statusText: String? = null,
+        online: Boolean? = null,
+        running: Boolean? = null,
+        monitoring: Boolean? = null,
+        liters: Double? = null,
+    ) {
+        val editor = statePrefs(context).edit()
+        val currentId = deviceId(context)
+        if (currentId.isNotEmpty()) editor.putString(KEY_STATE_DEVICE_ID, currentId)
+        if (statusText != null) editor.putString(KEY_STATE_STATUS, statusText)
+        if (online != null) editor.putInt(KEY_STATE_ONLINE, if (online) 1 else 0)
+        if (running != null) editor.putBoolean(KEY_STATE_RUNNING, running)
+        if (monitoring != null) editor.putBoolean(KEY_STATE_MONITORING, monitoring)
+        if (liters != null) editor.putString(KEY_STATE_LITERS, liters.toString())
+        editor.putLong(KEY_STATE_UPDATED_AT, System.currentTimeMillis())
+        editor.apply()
+    }
+
+    fun clearWidgetState(context: Context) {
+        statePrefs(context).edit().clear().apply()
+    }
 
     /** 登录 token，空串表示未登录。 */
     fun token(context: Context): String =
@@ -95,6 +165,7 @@ object WidgetPrefs {
             clearDefaultDevice(context)
             return false
         }
+        if (deviceId(context) != id) clearWidgetState(context)
         prefs(context).edit()
             .putString(KEY_DEVICE_ID, id)
             .putString(KEY_DEVICE_NAME, deviceName.trim())
@@ -109,6 +180,7 @@ object WidgetPrefs {
             .remove(KEY_DEVICE_ID)
             .remove(KEY_DEVICE_NAME)
             .apply()
+        clearWidgetState(context)
         OasisWidgetProvider.refreshAll(context)
     }
 

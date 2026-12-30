@@ -5,6 +5,7 @@ import io.github.xiaotong6666.uihelper.mode.UiMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import uno.skkk.oasis.widget.OasisWidgetProvider
 
 data class OasisAppearance(
     val style: UiMode = UiMode.Miuix,
@@ -69,6 +70,7 @@ fun effectiveOasisColorSpec(paletteStyle: String, colorSpec: String): String {
 }
 
 class OasisAppearanceStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("oasis_ui_prefs", Context.MODE_PRIVATE)
 
     private val _state = MutableStateFlow(load())
@@ -108,31 +110,37 @@ class OasisAppearanceStore(context: Context) {
     fun setStyle(style: UiMode) {
         prefs.edit().putString("ui_style", style.value).apply()
         _state.value = _state.value.copy(style = style)
+        refreshWidgets()
     }
 
     fun setDarkMode(mode: Int) {
         prefs.edit().putInt("dark_mode", mode.coerceIn(0, 2)).apply()
         _state.value = _state.value.copy(darkMode = mode.coerceIn(0, 2))
+        refreshWidgets()
     }
 
     fun setDynamicColor(enabled: Boolean) {
         prefs.edit().putBoolean("dynamic_color", enabled).apply()
         _state.value = _state.value.copy(dynamicColor = enabled)
+        refreshWidgets()
     }
 
     fun setFluentCoolMica(enabled: Boolean) {
         prefs.edit().putBoolean("fluent_cool_mica", enabled).apply()
         _state.value = _state.value.copy(fluentCoolMica = enabled)
+        refreshWidgets()
     }
 
     fun setMiuixStyle(style: OasisMiuixStyle) {
         prefs.edit().putString("miuix_style", style.value).apply()
         _state.value = _state.value.copy(miuixStyle = style)
+        refreshWidgets()
     }
 
     fun setSeedColor(color: Long) {
         prefs.edit().putLong("seed_color", color).apply()
         _state.value = _state.value.copy(seedColor = color)
+        refreshWidgets()
     }
 
     fun setPaletteStyle(style: String) {
@@ -143,16 +151,22 @@ class OasisAppearanceStore(context: Context) {
             .putString("color_spec", nextSpec)
             .apply()
         _state.value = _state.value.copy(paletteStyle = resolved, colorSpec = nextSpec)
+        refreshWidgets()
     }
 
     fun setColorSpec(spec: String) {
         val resolved = effectiveOasisColorSpec(_state.value.paletteStyle, spec)
         prefs.edit().putString("color_spec", resolved).apply()
         _state.value = _state.value.copy(colorSpec = resolved)
+        refreshWidgets()
     }
 
     fun setPredictiveBack(enabled: Boolean) {
         prefs.edit().putBoolean("predictive_back", enabled).apply()
         _state.value = _state.value.copy(predictiveBack = enabled)
+    }
+
+    private fun refreshWidgets() {
+        runCatching { OasisWidgetProvider.refreshAll(appContext) }
     }
 }
