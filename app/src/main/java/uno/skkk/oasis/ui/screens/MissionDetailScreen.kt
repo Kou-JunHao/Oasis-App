@@ -135,7 +135,7 @@ fun MissionDetailScreen(
                     OasisMissionAction.DirectClaim -> "无需观看广告 · 30 秒冷却"
                     OasisMissionAction.OpenWeb -> "打开页面完成任务"
                     OasisMissionAction.QuotaReached -> "今日次数已用完，明天再来"
-                    OasisMissionAction.UnavailableSsv -> "当前版本暂不支持"
+                    OasisMissionAction.UnavailableSsv -> availability.reason
                     OasisMissionAction.OfficialAppOnly -> "请前往官方 App 完成"
                 },
                 style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),

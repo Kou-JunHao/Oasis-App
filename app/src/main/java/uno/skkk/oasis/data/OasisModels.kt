@@ -159,7 +159,8 @@ data class OasisScore(
     fun missionProgressText(mission: ScoreMission): String =
         "${missionProgress(mission)}/${missionTotal(mission)}"
 
-    fun remaining(mission: ScoreMission): Int = missionProgress(mission).coerceAtLeast(0)
+    fun remaining(mission: ScoreMission): Int =
+        (missionTotal(mission) - missionProgress(mission)).coerceAtLeast(0)
 }
 
 data class ScoreSignInRule(

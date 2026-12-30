@@ -16,14 +16,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
@@ -35,6 +42,7 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import uno.skkk.oasis.data.OasisMissionAction
+import uno.skkk.oasis.data.OasisMissionAvailability
 import uno.skkk.oasis.data.OasisMissionPolicy
 import uno.skkk.oasis.data.OasisScore
 import uno.skkk.oasis.data.OasisUiState
@@ -50,6 +58,7 @@ fun TaskCenterScreen(
 ) {
     val activeScore = state.score
     val missions = activeScore?.missions.orEmpty()
+    var reasonMission by remember { mutableStateOf<ScoreMission?>(null) }
 
     ComplianceScreen(title = "任务中心", onBack = onBack) {
         if (activeScore == null || missions.isEmpty()) {
@@ -98,6 +107,7 @@ fun TaskCenterScreen(
                                 isBusy = state.scoreBusy,
                                 onOpen = { onOpenMission(mission) },
                                 onDirectClaim = { onDirectClaim(mission) },
+                                onShowReason = { reasonMission = mission },
                             )
                             if (index < group.lastIndex) {
                                 OasisRowDivider(startInset = 68)
@@ -108,6 +118,20 @@ fun TaskCenterScreen(
             }
         }
     }
+
+    reasonMission?.let { mission ->
+        val score = activeScore ?: OasisScore()
+        val availability = OasisMissionPolicy.availability(
+            mission = mission,
+            progress = score.missionProgress(mission),
+            total = score.missionTotal(mission),
+        )
+        MissionUnavailableReasonDialog(
+            mission = mission,
+            availability = availability,
+            onDismiss = { reasonMission = null },
+        )
+    }
 }
 
 @Composable
@@ -117,6 +141,7 @@ private fun TaskRow(
     isBusy: Boolean,
     onOpen: () -> Unit,
     onDirectClaim: () -> Unit,
+    onShowReason: () -> Unit,
 ) {
     val palette = OasisThemeTokens.palette
     val progress = score.missionProgress(mission)
@@ -210,14 +235,78 @@ private fun TaskRow(
             } else {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     StatusChip(label = availability.action.label, color = statusColor)
-                    AdaptiveIcon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = adaptiveSecondaryTextColor(),
+                    if (availability.action == OasisMissionAction.UnavailableSsv) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .clickable(onClickLabel = "查看暂不可用原因", onClick = onShowReason),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AdaptiveIcon(
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = "查看暂不可用原因",
+                                modifier = Modifier.size(18.dp),
+                                tint = adaptiveSecondaryTextColor(),
+                            )
+                        }
+                    } else {
+                        AdaptiveIcon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = adaptiveSecondaryTextColor(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissionUnavailableReasonDialog(
+    mission: ScoreMission,
+    availability: OasisMissionAvailability,
+    onDismiss: () -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        AdaptiveCardSurface(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(20.dp),
+        ) {
+            AdaptiveText(
+                text = mission.name.ifBlank { "任务" },
+                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
+                color = adaptiveOnSurfaceColor(),
+            )
+            Spacer(Modifier.height(10.dp))
+            AdaptiveText(
+                text = availability.reason,
+                style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
+                color = adaptiveOnSurfaceColor(),
+            )
+            if (availability.officialMethod.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                AdaptiveText(
+                    text = "官方方式：${availability.officialMethod}",
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                    color = adaptiveSecondaryTextColor(),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                AdaptiveButton(onClick = onDismiss, prominent = true) {
+                    AdaptiveText(
+                        text = "知道了",
+                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                        color = LocalContentColor.current,
                     )
                 }
             }

@@ -62,6 +62,28 @@ class OasisMissionPolicyTest {
     }
 
     @Test
+    fun remainingCountsUnusedQuotaInsteadOfCompletedCount() {
+        val fresh = OasisScore(
+            missions = listOf(fullAd),
+            limits = mapOf("popsreen" to 0),
+        )
+        assertEquals(0, fresh.missionProgress(fullAd))
+        assertEquals(3, fresh.remaining(fullAd))
+
+        val partial = OasisScore(
+            missions = listOf(fullAd),
+            limits = mapOf("popsreen" to 1),
+        )
+        assertEquals(2, partial.remaining(fullAd))
+
+        val exhausted = OasisScore(
+            missions = listOf(fullAd),
+            limits = mapOf("popsreen" to -1),
+        )
+        assertEquals(0, exhausted.remaining(fullAd))
+    }
+
+    @Test
     fun ssvTasksAreAlwaysShownUnavailable() {
         val videoState = OasisMissionPolicy.availability(video, progress = 0, total = 5)
         assertEquals(OasisMissionAction.UnavailableSsv, videoState.action)
