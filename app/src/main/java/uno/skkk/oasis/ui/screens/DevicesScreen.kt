@@ -62,6 +62,8 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
 import uno.skkk.oasis.data.OasisDevice
+import uno.skkk.oasis.data.OasisDeviceAction
+import uno.skkk.oasis.data.OasisDeviceControlPolicy
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.visibleDevices
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
@@ -437,11 +439,12 @@ private fun DeviceRow(
         online == true -> palette.positive
         else -> palette.neutral
     }
-    val knownStatus = running != null && online != null
     val meta = listOf(
         if (note.isNotBlank()) device.name else "",
         device.address,
     ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+    val action = OasisDeviceControlPolicy.actionFor(device)
+    val actionEnabled = !busyAny && OasisDeviceControlPolicy.canPerform(device, action)
 
     Row(
         modifier = Modifier
@@ -547,11 +550,16 @@ private fun DeviceRow(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             AdaptiveButton(
-                onClick = { if (running == true) onStop() else onStart() },
-                enabled = knownStatus && !busyAny,
-                prominent = running == true,
+                onClick = {
+                    when (action) {
+                        OasisDeviceAction.Start -> onStart()
+                        OasisDeviceAction.Stop -> onStop()
+                    }
+                },
+                enabled = actionEnabled,
+                prominent = action == OasisDeviceAction.Stop,
                 fluentSubtle = false,
-                materialColors = if (running == true) {
+                materialColors = if (action == OasisDeviceAction.Stop) {
                     ButtonDefaults.buttonColors()
                 } else {
                     ButtonDefaults.filledTonalButtonColors()
@@ -561,8 +569,7 @@ private fun DeviceRow(
                 AdaptiveText(
                     text = when {
                         isBusy -> "处理中"
-                        !knownStatus -> "状态未知"
-                        running == true -> "停止"
+                        action == OasisDeviceAction.Stop -> "停止"
                         else -> "启动"
                     },
                     style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),

@@ -43,7 +43,7 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 ## 已实现功能
 
 - **登录**：图形验证码 + 短信验证码 + 3.1.10+ keyed BLAKE3 登录签名（服务器时间校正）；登录态保存在 `oasis_prefs`，兼容本地 token 注入验证
-- **设备**：状态 Hero 卡片与分组列表；设备行紧凑布局（状态色点 + 在线/运行中/离线文字与“设备名（备注存在时）+ 地址”同行，不显示端点/厂商名，单行标题、48dp 操作热区；仅运行中设备使用高亮停止按钮，待机启动使用 tonal/次级按钮）；筛选与旧版 Oasis 对齐：分组 + 本地搜索（备注/名称/ID/地址）AND 组合，置顶记录按最近置顶优先排在前面且不能绕过分组/搜索，Hero 统计跟随当前可见列表；列表与在线/运行状态、启动/停止、15 秒前台轮询；本地设备分组的新增/重命名/删除/筛选、备注（≤30 字）、置顶；详情页 5 秒轮询（累计出水量、实时流速、脉冲、工作模式、错误码、付费方式、分路）；手输设备 ID 添加、CameraX + ML Kit 扫码添加、二次确认删除；可设为桌面小部件/快捷磁贴默认设备
+- **设备**：状态 Hero 卡片与分组列表；设备行紧凑布局（状态色点 + 在线/运行中/离线文字与“设备名（备注存在时）+ 地址”同行，不显示端点/厂商名，单行标题、48dp 操作热区；仅运行中设备使用高亮停止按钮，待机启动使用 tonal/次级按钮）；**启动/停止状态机**：仅在线设备可操作（离线禁用，缺失运行状态按旧版视为未运行可启动），点击即乐观更新，API 失败回滚原状态；成功后最多 6×700ms 轮询确认设备真实 `running` 状态，超时保留乐观状态并等 15 秒轮询校正；操作期间标记 busy、阻止重复点击和其它刷新覆盖，成功/等待提示 3 秒后自动清除；筛选与旧版 Oasis 对齐：分组 + 本地搜索（备注/名称/ID/地址）AND 组合，置顶记录按最近置顶优先排在前面且不能绕过分组/搜索，Hero 统计跟随当前可见列表；列表在线/运行状态、15 秒前台轮询；本地设备分组的新增/重命名/删除/筛选、备注（≤30 字）、置顶；详情页 5 秒轮询（累计出水量、实时流速、脉冲、工作模式、错误码、付费方式、分路）；手输设备 ID 添加、CameraX + ML Kit 扫码添加、二次确认删除；可设为桌面小部件/快捷磁贴默认设备
 - **钱包与积分**：钱包页改为概览（积分 Hero、常用功能、水卡总览入口）；每日签到独立二级页（7 天签到日历、连签奖励、水卡/快捷签到）；任务中心独立二级页（与官方 `mission-lst` 同步，按 `apply` 分特别/每日任务，显示官方进度与完成方式：SSV `1705776998` 暂不可用，`popsreen` 支持一键直接领取（服务端固定 +10，每日 3 次，当前账号今日已满显示“明天再来”），`yuyuetui_2/3` 在应用内打开官方 H5 页面并通过 `harmonyAndroidScore` JS 桥完成后刷新，`mm_yuanwei` 需官方 App）；积分明细与可自定义比例的用水估算、积分兑换、水卡列表、水卡明细（线上/线下 × 现金/赠送）与排序、充值均为独立二级页面
 - **订单**：分页与去重加载、按状态筛选（全部/未付款/待确认/已付款/订单失败/已取消）、订单详情独立二级页面（`bill/view-full`）、取消订单（仅未付款/待确认显示，二次确认；`bill/cancel` 为旧 Oasis 接口，当前账号没有可取消订单，仅完成逻辑与构建验证）
 - **更新**：GitHub Release 检查（语义版本比较、按 ABI 选择 APK）、GitHub 镜像源（官方 / gh-proxy 预设 + 自定义增删、选择持久化、失败回退、APK 下载地址镜像改写）、自动检查更新开关、更新说明弹窗（清理 Markdown 标记）、DownloadManager 下载与安装器调用
@@ -53,7 +53,7 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 - **预测性返回手势**：AndroidManifest 启用 `android:enableOnBackInvokedCallback="true"`；主界面切换使用 `NavigationBackHandler`，二级页 `BackHandler` 正常响应返回。Android 14+ 在“外观与主题 → 导航与手势”提供“预测性返回手势”开关，移植 KernelSU 方案通过 `HiddenApiBypass` 动态修改 `ApplicationInfo.setEnableOnBackInvokedCallback` 并重建 Activity（Android 13 设备固定由 Manifest 启用，不显示该开关）
 - **客户端伪装**：请求头 `ApplicationType: 1,1`、`VersionCode`、`User-Agent: Android_ilife798_<version>`；伪装版本号移植旧 Oasis 逻辑——用户自定义 > 原厂小米商店动态抓取（3.1.11，桌面 UA，5 秒超时）> 本地缓存 > 内置基线；失败进入 10 分钟冷却；启动时后台刷新，设置页可手动检查并显示来源/上次检查时间
 - **合规与帮助**：首次启动免责声明（5 秒后可同意）、隐私协议、用户协议、开源许可、帮助 FAQ（`/h5/data.json`）、在线客服（`sys/ticket` 后打开官方客服页）、支持作者入口、版本与 UI 库信息
-- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量；`OasisUpdateCheckerTest` 覆盖版本比较、ABI 选包、镜像 URL 与自定义镜像编码；`OasisWaterEstimateTest` 覆盖用水估算比例与格式化；`OasisClientVersionTest` 覆盖伪装版本号校验/商店 HTML 解析；`OasisMissionPolicyTest` 覆盖官方进度、SSV、直领与网页任务策略；`OasisWebTaskTest` 覆盖 H5 URL 组装；`OasisOrderPolicyTest` 覆盖订单取消状态门槛；`OasisDeviceFilterTest` 覆盖分组/搜索/置顶排序及原始字段匹配；`OasisAppearanceTest` 覆盖主题色方案/色彩规范回退与选项对齐；`QrParserTest` 覆盖设备二维码解析（共 28 项）
+- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量；`OasisUpdateCheckerTest` 覆盖版本比较、ABI 选包、镜像 URL 与自定义镜像编码；`OasisWaterEstimateTest` 覆盖用水估算比例与格式化；`OasisClientVersionTest` 覆盖伪装版本号校验/商店 HTML 解析；`OasisMissionPolicyTest` 覆盖官方进度、SSV、直领与网页任务策略；`OasisWebTaskTest` 覆盖 H5 URL 组装；`OasisOrderPolicyTest` 覆盖订单取消状态门槛；`OasisDeviceFilterTest` 覆盖分组/搜索/置顶排序及原始字段匹配；`OasisDeviceControlPolicyTest` 覆盖在线/离线、运行/停止、缺失 gene 与重复操作门槛；`OasisAppearanceTest` 覆盖主题色方案/色彩规范回退与选项对齐；`QrParserTest` 覆盖设备二维码解析（共 33 项）
 
 ## 尚未移植
 

@@ -23,6 +23,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uno.skkk.oasis.data.OasisApi
 import uno.skkk.oasis.data.OasisDevice
+import uno.skkk.oasis.data.OasisDeviceAction
+import uno.skkk.oasis.data.OasisDeviceControlPolicy
 import uno.skkk.oasis.data.OasisDeviceGroup
 import uno.skkk.oasis.data.OasisDeviceStore
 import uno.skkk.oasis.data.OasisLoginState
@@ -40,6 +42,10 @@ import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
 import java.time.LocalDate
 import kotlin.random.Random
+
+private const val DEVICE_ACTION_CONFIRM_ATTEMPTS = 6
+private const val DEVICE_ACTION_CONFIRM_DELAY_MS = 700L
+private const val DEVICE_ACTION_MESSAGE_MS = 3000L
 
 class OasisViewModel(application: Application) : AndroidViewModel(application) {
     private val session = OasisSession(application.applicationContext)
@@ -92,7 +98,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(tokenPresent = false, loading = false, refreshing = false) }
             return
         }
-        if (loading) return
+        if (loading || _state.value.busyDeviceId != null) return
         loading = true
         if (!silent) {
             _state.update {
@@ -118,7 +124,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     refreshing = false,
                     tokenPresent = tokenAlive,
                     user = result.user ?: current.user ?: session.userOrNull(),
-                    devices = result.devices ?: current.devices,
+                    devices = result.devices?.let { mergeFetchedDevices(current, it) } ?: current.devices,
                     score = result.score ?: current.score,
                     orders = result.orders ?: current.orders,
                     wallet = orderedWallets.firstOrNull() ?: result.wallet ?: current.wallet,
@@ -131,13 +137,15 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pollDevices() {
-        if (session.token == null || loading || pollingDevices) return
+        if (session.token == null || loading || pollingDevices || _state.value.busyDeviceId != null) return
         pollingDevices = true
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { api.fetchDevices() } }
             pollingDevices = false
             result.getOrNull()?.let { fresh ->
-                _state.update { it.copy(devices = fresh) }
+                _state.update { current ->
+                    current.copy(devices = mergeFetchedDevices(current, fresh))
+                }
             }
         }
     }
@@ -304,33 +312,95 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     fun stopDevice(device: OasisDevice) = runDeviceAction(device, start = false)
 
     private fun runDeviceAction(device: OasisDevice, start: Boolean) {
-        if (_state.value.busyDeviceId != null) return
-        val label = if (start) "启动" else "停止"
-        _state.update { it.copy(busyDeviceId = device.id, error = null, actionMessage = null) }
+        val current = _state.value
+        if (current.busyDeviceId != null) return
+        val latest = current.devices.firstOrNull { it.id == device.id } ?: device
+        val action = if (start) OasisDeviceAction.Start else OasisDeviceAction.Stop
+        val blocked = OasisDeviceControlPolicy.blockReason(latest, action)
+        if (blocked != null) {
+            _state.update { it.copy(error = blocked, actionMessage = null) }
+            return
+        }
+        val label = action.label
+        val previousRunning = latest.running
+        _state.update { state ->
+            state.copy(
+                busyDeviceId = device.id,
+                error = null,
+                actionMessage = null,
+                devices = state.devices.map { item ->
+                    if (item.id == device.id) item.copy(running = start) else item
+                },
+            )
+        }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { if (start) api.startDevice(device.id) else api.stopDevice(device.id) }
             }
-            if (result.isSuccess) {
-                _state.update { current ->
-                    current.copy(
+            if (result.isFailure) {
+                _state.update { state ->
+                    state.copy(
                         busyDeviceId = null,
-                        devices = current.devices.map {
-                            if (it.id == device.id) it.copy(running = start) else it
+                        devices = state.devices.map { item ->
+                            if (item.id == device.id) item.copy(running = previousRunning) else item
                         },
-                        actionMessage = "已发送${label}指令",
-                    )
-                }
-                delay(1200)
-                refresh()
-            } else {
-                _state.update {
-                    it.copy(
-                        busyDeviceId = null,
                         error = "设备${label}失败：${result.exceptionOrNull()?.message ?: "未知错误"}",
                     )
                 }
+                return@launch
             }
+
+            var confirmed = false
+            for (attempt in 0 until DEVICE_ACTION_CONFIRM_ATTEMPTS) {
+                if (attempt > 0) delay(DEVICE_ACTION_CONFIRM_DELAY_MS)
+                val fresh = withContext(Dispatchers.IO) {
+                    runCatching { api.fetchDevices() }.getOrNull()
+                } ?: continue
+                val target = fresh.firstOrNull { it.id == device.id } ?: continue
+                if (target.running == start) {
+                    confirmed = true
+                    _state.update { state ->
+                        state.copy(devices = fresh, busyDeviceId = null)
+                    }
+                    break
+                }
+                // 指令已受理但设备状态尚未切换：保留本设备的乐观状态，只同步其它设备信息。
+                _state.update { state ->
+                    state.copy(
+                        devices = fresh.map { item ->
+                            if (item.id == device.id) item.copy(running = start) else item
+                        },
+                    )
+                }
+            }
+
+            val message = if (confirmed) {
+                "设备${label}成功"
+            } else {
+                "已发送${label}指令，等待设备状态更新"
+            }
+            _state.update { state ->
+                state.copy(busyDeviceId = null, actionMessage = message)
+            }
+            scheduleClearActionMessage(message)
+        }
+    }
+
+    private fun scheduleClearActionMessage(message: String) {
+        viewModelScope.launch {
+            delay(DEVICE_ACTION_MESSAGE_MS)
+            _state.update { state ->
+                if (state.actionMessage == message) state.copy(actionMessage = null) else state
+            }
+        }
+    }
+
+    /** 全量刷新或 15 秒轮询与设备指令并行时，保留操作中设备的乐观 running 状态。 */
+    private fun mergeFetchedDevices(current: OasisUiState, fresh: List<OasisDevice>): List<OasisDevice> {
+        val busyId = current.busyDeviceId ?: return fresh
+        val pending = current.devices.firstOrNull { it.id == busyId } ?: return fresh
+        return fresh.map { item ->
+            if (item.id == busyId) item.copy(running = pending.running) else item
         }
     }
 
