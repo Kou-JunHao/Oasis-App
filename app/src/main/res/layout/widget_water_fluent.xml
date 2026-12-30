@@ -19,7 +19,8 @@
             android:layout_width="18dp"
             android:layout_height="18dp"
             android:contentDescription="@string/widget_title"
-            android:src="@drawable/ic_water_drop" />
+            android:src="@drawable/ic_water_drop"
+            android:tint="#0067C0" />
 
         <TextView
             android:id="@+id/widget_title"
