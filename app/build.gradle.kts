@@ -37,7 +37,7 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 4301
-        versionName = "3.0.0"
+        versionName = "3.0.1"
         buildConfigField("String", "BUILD_TIME_UTC", "\"$buildInstant\"")
         buildConfigField("String", "BUILD_TIMESTAMP", "\"$buildTimestamp\"")
         buildConfigField("String", "BUILD_TIME_TEXT", "\"$buildTimeText\"")
@@ -85,7 +85,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
