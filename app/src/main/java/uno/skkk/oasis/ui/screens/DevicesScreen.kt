@@ -124,8 +124,9 @@ fun DevicesScreen(
     val groupLabels = remember(state.deviceGroups) { listOf("全部") + state.deviceGroups.map { it.name } }
     val selectedGroupIndex = groupIds.indexOf(state.activeGroupId).coerceAtLeast(0)
     val palette = OasisThemeTokens.palette
-    val onlineCount = state.devices.count { it.online == true }
-    val runningCount = state.devices.count { it.running == true }
+    val onlineCount = visible.count { it.online == true }
+    val runningCount = visible.count { it.running == true }
+    val isFiltering = state.activeGroupId != "all" || state.deviceSearchQuery.isNotBlank()
 
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
@@ -134,7 +135,11 @@ fun DevicesScreen(
     ) {
         AdaptiveStatusHeroCard(
             title = if (state.loading && state.devices.isEmpty()) "正在加载…" else "$onlineCount 台在线",
-            summary = "共 ${state.devices.size} 台 · 运行中 $runningCount",
+            summary = if (isFiltering) {
+                "当前 ${visible.size} 台 · 运行中 $runningCount · 全部 ${state.devices.size} 台"
+            } else {
+                "共 ${state.devices.size} 台 · 运行中 $runningCount"
+            },
             icon = Icons.Rounded.WaterDrop,
             tone = if (onlineCount > 0) StatusHeroTone.Success else StatusHeroTone.Neutral,
             accentColor = if (onlineCount > 0) palette.positive else palette.neutral,
@@ -433,10 +438,8 @@ private fun DeviceRow(
         else -> palette.neutral
     }
     val knownStatus = running != null && online != null
-    val endpoint = device.endpointName.ifBlank { device.endpointId }.ifBlank { "未绑定端点" }
     val meta = listOf(
         if (note.isNotBlank()) device.name else "",
-        endpoint,
         device.address,
     ).filter { it.isNotBlank() }.distinct().joinToString(" · ")
 

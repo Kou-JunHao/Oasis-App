@@ -87,7 +87,6 @@ fun OasisUiState.visibleDevices(): List<OasisDevice> {
             device.name,
             device.id,
             device.address,
-            device.endpointName,
         ).any { it.contains(query, ignoreCase = true) }
         inGroup && matchesQuery
     }
