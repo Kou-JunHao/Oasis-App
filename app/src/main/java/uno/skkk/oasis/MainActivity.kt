@@ -12,8 +12,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val demoMode = intent?.getBooleanExtra("oasis_demo", false) == true
         val demoStyle = intent?.getStringExtra("oasis_demo_style")
+        val initialPage = intent?.getStringExtra("oasis_open")
         setContent {
-            OasisApp(demoMode = demoMode, demoStyle = demoStyle)
+            OasisApp(demoMode = demoMode, demoStyle = demoStyle, initialPage = initialPage)
         }
     }
 }

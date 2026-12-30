@@ -2,7 +2,7 @@
 
 > 简洁、无广告的「慧生活798」第三方 Android 客户端
 
-[![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/) [![Version](https://img.shields.io/badge/version-3.0.1-blue)](https://github.com/Kou-JunHao/Oasis-App/releases) [![License: AESL 1.0 (No Claude)](https://img.shields.io/badge/license-AESL%201.0%20%28No%20Claude%29-crimson)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/) [![Version](https://img.shields.io/badge/version-3.0.2-blue)](https://github.com/Kou-JunHao/Oasis-App/releases) [![License: AESL 1.0 (No Claude)](https://img.shields.io/badge/license-AESL%201.0%20%28No%20Claude%29-crimson)](LICENSE)
 
 Oasis 是一个界面清爽、没有广告的第三方校园用水客户端。你可以在这里管理饮水设备、查看水卡与积分、领取每日积分、核对订单，并按自己的喜好切换界面风格。
 
@@ -73,7 +73,7 @@ Oasis 是一个界面清爽、没有广告的第三方校园用水客户端。�
 
 ## 开发
 
-Oasis 使用 Kotlin 与 Jetpack Compose 开发，当前版本为 **3.0.1**。
+Oasis 使用 Kotlin 与 Jetpack Compose 开发，当前版本为 **3.0.2**。
 
 需要 JDK 21 与 Android SDK 37.2，构建命令：
 
@@ -82,7 +82,7 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
 ```
 
-debug 安装包按 ABI 生成在 `app/build/outputs/apk/debug/`，release 安装包生成在 `app/build/outputs/apk/release/`。项目共有 56 项单元测试，欢迎通过 Issue 反馈问题或提交 Pull Request。
+debug 安装包按 ABI 生成在 `app/build/outputs/apk/debug/`，release 安装包生成在 `app/build/outputs/apk/release/`。项目共有 58 项单元测试，欢迎通过 Issue 反馈问题或提交 Pull Request。
 
 ## 贡献者
 

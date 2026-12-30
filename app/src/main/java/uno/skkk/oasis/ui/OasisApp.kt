@@ -2,6 +2,9 @@ package uno.skkk.oasis.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -49,6 +52,7 @@ import io.github.xiaotong6666.uihelper.mode.MiuixVisualStyle
 import io.github.xiaotong6666.uihelper.mode.UiMode
 import kotlinx.coroutines.delay
 import uno.skkk.oasis.OasisApplication
+import uno.skkk.oasis.BuildConfig
 import uno.skkk.oasis.data.OasisDevice
 import uno.skkk.oasis.data.OasisOrder
 import uno.skkk.oasis.data.OasisMirrorStore
@@ -70,6 +74,7 @@ import uno.skkk.oasis.ui.screens.LegalWebScreen
 import uno.skkk.oasis.ui.screens.MissionDetailScreen
 import uno.skkk.oasis.ui.screens.OasisLegalPage
 import uno.skkk.oasis.ui.screens.OasisToastHost
+import uno.skkk.oasis.ui.screens.LocalOasisPredictiveBackEnabled
 import uno.skkk.oasis.ui.screens.OrderDetailScreen
 import uno.skkk.oasis.ui.screens.ScoreExchangeScreen
 import uno.skkk.oasis.ui.screens.WalletDetailScreen
@@ -102,6 +107,7 @@ import uno.skkk.oasis.widget.WidgetIntegration
 fun OasisApp(
     demoMode: Boolean = false,
     demoStyle: String? = null,
+    initialPage: String? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -134,6 +140,7 @@ fun OasisApp(
     var legalWebPage by remember { mutableStateOf<OasisLegalPage?>(null) }
     var showLoginUpdateSettings by remember { mutableStateOf(false) }
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var pendingOpenPage by remember { mutableStateOf(initialPage) }
     var disclaimerAccepted by remember {
         mutableStateOf(demoMode || prefs.getBoolean("disclaimer_accepted", false))
     }
@@ -161,6 +168,22 @@ fun OasisApp(
             showLoginUpdateSettings = false
         }
     }
+    LaunchedEffect(state.tokenPresent, pendingOpenPage) {
+        if (!state.tokenPresent || pendingOpenPage == null) return@LaunchedEffect
+        when (pendingOpenPage) {
+            "signin" -> {
+                selectedIndex = 1
+                showSignIn = true
+            }
+            "tasks" -> {
+                selectedIndex = 1
+                showTaskCenter = true
+            }
+            "wallet" -> selectedIndex = 1
+            "settings" -> selectedIndex = 3
+        }
+        pendingOpenPage = null
+    }
     LaunchedEffect(state.orderCancelMessage) {
         if (state.orderCancelMessage == "订单已取消") {
             orderDetail = null
@@ -176,6 +199,11 @@ fun OasisApp(
     }
     LaunchedEffect(state.tokenPresent) {
         if (!demoMode) WidgetIntegration.refreshWidgets(application)
+    }
+    LaunchedEffect(state.score, state.wallets, state.tokenPresent) {
+        if (!demoMode && state.tokenPresent) {
+            WidgetIntegration.syncPointsWidget(application, state.score, state.wallets)
+        }
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, state.tokenPresent) {
@@ -211,6 +239,7 @@ fun OasisApp(
 
     CompositionLocalProvider(
         LocalMiuixVisualStyle provides visualStyle,
+        LocalOasisPredictiveBackEnabled provides appearance.predictiveBack,
         LocalFluentCoolMicaState provides FluentCoolMicaState(
             enabled = appearance.fluentCoolMica,
             onEnabledChange = appearanceStore::setFluentCoolMica,
@@ -371,10 +400,11 @@ fun OasisApp(
                         total = activeScore?.missionTotal(openMission)
                             ?: kotlin.math.abs(openMission.limit),
                         onBack = { detailMission = null },
-                        onOpenWebTask = { webTaskMission = openMission },
-                        claiming = state.scoreBusy,
-                        onDirectClaim = { viewModel.executeTask(openMission) },
-                    )
+  onOpenWebTask = { webTaskMission = openMission },
+  claiming = state.scoreBusy,
+  onDirectClaim = { viewModel.executeTask(openMission) },
+  cooldownUntil = state.scoreCooldownUntil,
+  )
                     return@Box
                 }
                 val openWalletDetail = walletDetail
@@ -718,6 +748,18 @@ fun OasisApp(
                     onOpenSupportAuthor = { settingsPage = "support_author" },
                     onOpenFeedback = {
                         runCatching { uriHandler.openUri("https://github.com/Kou-JunHao/Oasis-App/issues/new") }
+                    },
+                    onOpenEmail = {
+                        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:skkk@skkk.uno")).apply {
+                            putExtra(Intent.EXTRA_SUBJECT, "Oasis ${BuildConfig.VERSION_NAME} 反馈")
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "\n\n---\n应用版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+                                    "设备：${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}",
+                            )
+                        }
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { viewModel.showToast("未找到邮件应用，请发送至 skkk@skkk.uno") }
                     },
                     onOpenGitHub = {
                         runCatching { uriHandler.openUri("https://github.com/Kou-JunHao/Oasis-App") }

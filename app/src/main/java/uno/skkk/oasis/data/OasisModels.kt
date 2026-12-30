@@ -358,6 +358,8 @@ data class OasisUiState(
     val wallets: List<OasisWallet> = emptyList(),
     val scoreBusy: Boolean = false,
     val scoreMessage: String? = null,
+    /** 积分获取（签到/任务）共享 30 秒冷却的结束时间戳；0 表示无冷却。 */
+    val scoreCooldownUntil: Long = 0L,
     val deviceListBusy: Boolean = false,
     val accountBusy: Boolean = false,
     val accountMessage: String? = null,

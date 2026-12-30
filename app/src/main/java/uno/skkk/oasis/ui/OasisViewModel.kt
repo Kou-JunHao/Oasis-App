@@ -50,6 +50,8 @@ import kotlin.random.Random
 private const val DEVICE_ACTION_CONFIRM_ATTEMPTS = 6
 private const val DEVICE_ACTION_CONFIRM_DELAY_MS = 700L
 private const val DEVICE_ACTION_MESSAGE_MS = 3000L
+private const val SCORE_COOLDOWN_MS = 30_000L
+private const val KEY_LAST_SCORE_SUBMIT_AT = "last_score_submit_at"
 
 class OasisViewModel(
     application: Application,
@@ -77,6 +79,9 @@ class OasisViewModel(
                 user = session.userOrNull(),
                 autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
                 updateChannel = OasisUpdateChannel.fromStorage(prefs.getString("update_channel", null)),
+                scoreCooldownUntil = prefs.getLong(KEY_LAST_SCORE_SUBMIT_AT, 0L).let { submitted ->
+                    if (submitted > 0L) submitted + SCORE_COOLDOWN_MS else 0L
+                },
                 deviceGroups = initialDeviceLocal.groups,
                 deviceGroupMap = initialDeviceLocal.groupMap,
                 deviceNotes = initialDeviceLocal.notes,
@@ -93,7 +98,7 @@ class OasisViewModel(
     val loginState: StateFlow<OasisLoginState> = _loginState.asStateFlow()
     private var loading = false
     private var pollingDevices = false
-    private var lastScoreSubmitAt = 0L
+    private var lastScoreSubmitAt = prefs.getLong(KEY_LAST_SCORE_SUBMIT_AT, 0L)
 
     init {
         if (!demoMode) {
@@ -809,12 +814,13 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             _state.update { it.copy(scoreMessage = "今日已签到") }
             return
         }
-        if (System.currentTimeMillis() - lastScoreSubmitAt < 30_000L) {
-            _state.update { it.copy(scoreMessage = "30 秒后再试") }
+        val cooldownRemaining = lastScoreSubmitAt + SCORE_COOLDOWN_MS - System.currentTimeMillis()
+        if (cooldownRemaining > 0L) {
+            val seconds = ((cooldownRemaining + 999L) / 1000L).toInt()
+            _state.update { it.copy(scoreMessage = "请 ${seconds} 秒后再试") }
             return
         }
-        lastScoreSubmitAt = System.currentTimeMillis()
-        _state.update { it.copy(scoreBusy = true, scoreMessage = null) }
+        beginScoreCooldown()
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching { api.submitSignIn(score.dailyAdId, score.dailyBaseScore, weekday, uid) }
@@ -872,11 +878,13 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             _state.update { it.copy(scoreMessage = "需在官方 App 完成激励视频") }
             return
         }
-        if (System.currentTimeMillis() - lastScoreSubmitAt < 30_000L) {
-            _state.update { it.copy(scoreMessage = "30 秒后再试") }
+        val cooldownRemaining = lastScoreSubmitAt + SCORE_COOLDOWN_MS - System.currentTimeMillis()
+        if (cooldownRemaining > 0L) {
+            val seconds = ((cooldownRemaining + 999L) / 1000L).toInt()
+            _state.update { it.copy(scoreMessage = "请 ${seconds} 秒后再试") }
             return
         }
-        lastScoreSubmitAt = System.currentTimeMillis()
+        beginScoreCooldown()
         _state.update { it.copy(scoreBusy = true, scoreMessage = null) }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -906,6 +914,19 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
 
     fun clearScoreMessage() {
         _state.update { it.copy(scoreMessage = null) }
+    }
+
+    private fun beginScoreCooldown() {
+        val now = System.currentTimeMillis()
+        lastScoreSubmitAt = now
+        prefs.edit().putLong(KEY_LAST_SCORE_SUBMIT_AT, now).apply()
+        _state.update {
+            it.copy(
+                scoreBusy = true,
+                scoreMessage = null,
+                scoreCooldownUntil = now + SCORE_COOLDOWN_MS,
+            )
+        }
     }
 
     fun loadScoreRecords() {
@@ -1156,6 +1177,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
                 tokenPresent = false,
                 autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
                 updateChannel = OasisUpdateChannel.fromStorage(prefs.getString("update_channel", null)),
+                scoreCooldownUntil = if (lastScoreSubmitAt > 0L) lastScoreSubmitAt + SCORE_COOLDOWN_MS else 0L,
                 deviceGroups = local.groups,
                 deviceGroupMap = local.groupMap,
                 deviceNotes = local.notes,
@@ -1188,6 +1210,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             tokenPresent = false,
             autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
             updateChannel = OasisUpdateChannel.fromStorage(prefs.getString("update_channel", null)),
+            scoreCooldownUntil = if (lastScoreSubmitAt > 0L) lastScoreSubmitAt + SCORE_COOLDOWN_MS else 0L,
             deviceGroups = local.groups,
             deviceGroupMap = local.groupMap,
             deviceNotes = local.notes,

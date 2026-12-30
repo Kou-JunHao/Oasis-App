@@ -139,7 +139,6 @@ fun ComplianceScreen(
     horizontalPadding: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BackHandler(onBack = onBack)
     val page: @Composable () -> Unit = {
         DetailPageHost(
             title = title,
@@ -161,14 +160,20 @@ fun ComplianceScreen(
             )
         }
     }
-    if (LocalUiMode.current == UiMode.Miuix) {
-        // Miuix 的 OverlayDropdownPreference / 弹层依赖 MiuixPopupHost，主外壳只覆盖主页面；
-        // 二级页需要自己挂载，否则下拉菜单点击无反应。
-        Box(modifier = Modifier.fillMaxSize()) {
+    OasisPredictiveBackContainer(
+        enabled = true,
+        onBack = onBack,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (LocalUiMode.current == UiMode.Miuix) {
+            // Miuix 的 OverlayDropdownPreference / 弹层依赖 MiuixPopupHost，主外壳只覆盖主页面；
+            // 二级页需要自己挂载，否则下拉菜单点击无反应。
+            Box(modifier = Modifier.fillMaxSize()) {
+                page()
+                MiuixPopupHost()
+            }
+        } else {
             page()
-            MiuixPopupHost()
         }
-    } else {
-        page()
     }
 }

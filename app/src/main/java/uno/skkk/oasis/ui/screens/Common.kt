@@ -1,5 +1,7 @@
 package uno.skkk.oasis.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +21,18 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +57,68 @@ import uno.skkk.oasis.ui.theme.OasisThemeTokens
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
+
+/** 是否启用预测性返回手势动画（跟随外观设置）。 */
+internal val LocalOasisPredictiveBackEnabled = staticCompositionLocalOf { true }
+
+/**
+ * 统一处理返回手势：
+ * - 开启时使用 PredictiveBackHandler，返回手势进行中让页面跟手缩放/右移/降低透明度；
+ * - 取消手势后自动复位，完成后才真正执行 onBack；
+ * - 关闭时退回普通 BackHandler。
+ */
+@Composable
+internal fun OasisPredictiveBackContainer(
+    enabled: Boolean = true,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val predictive = LocalOasisPredictiveBackEnabled.current && enabled
+    var progress by remember { mutableFloatStateOf(0f) }
+    if (predictive) {
+        PredictiveBackHandler(enabled = enabled) { events ->
+            var completed = false
+            try {
+                events.collect { event ->
+                    progress = event.progress.coerceIn(0f, 1f)
+                }
+                completed = true
+            } finally {
+                progress = 0f
+            }
+            if (completed) onBack()
+        }
+    } else {
+        BackHandler(enabled = enabled, onBack = onBack)
+    }
+    Box(
+        modifier = modifier.graphicsLayer {
+            val p = progress
+            scaleX = 1f - 0.08f * p
+            scaleY = 1f - 0.08f * p
+            translationX = size.width * 0.10f * p
+            alpha = 1f - 0.22f * p
+        },
+    ) {
+        content()
+    }
+}
+
+/** 仅在签到/任务页面内部按秒刷新冷却倒计时，避免整页每秒重组。 */
+@Composable
+internal fun rememberScoreCooldownSeconds(cooldownUntil: Long): Int {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(cooldownUntil) {
+        while (true) {
+            now = System.currentTimeMillis()
+            if (cooldownUntil <= now) break
+            delay(500L)
+        }
+    }
+    return (((cooldownUntil - now).coerceAtLeast(0L) + 999L) / 1000L).toInt()
+}
 
 @Composable
 internal fun SectionHeading(text: String, modifier: Modifier = Modifier) {

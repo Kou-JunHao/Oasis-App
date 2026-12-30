@@ -192,7 +192,7 @@ fun AppearanceSettingsScreen(
                         NativeSettingsToggleItem(
                             checked = appearance.predictiveBack,
                             title = "预测性返回手势",
-                            description = "启用系统预测性返回（Android 14+），切换后重建界面",
+                            description = "返回手势跟手缩放过渡（Android 13+），切换后重建界面",
                             icon = Icons.AutoMirrored.Rounded.MenuOpen,
                             onCheckedChange = onPredictiveBackChange,
                         )

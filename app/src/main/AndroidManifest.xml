@@ -55,6 +55,19 @@
                 android:resource="@xml/widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.OasisPointsWidgetProvider"
+            android:exported="false"
+            android:label="@string/points_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="uno.skkk.oasis.widget.ACTION_POINTS_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_points" />
+        </receiver>
+
         <service
             android:name=".widget.WaterMonitorService"
             android:exported="false"

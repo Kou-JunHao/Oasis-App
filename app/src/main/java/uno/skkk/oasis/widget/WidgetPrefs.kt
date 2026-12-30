@@ -16,6 +16,15 @@ data class OasisWidgetState(
     val updatedAt: Long = 0L,
 )
 
+data class OasisPointsWidgetState(
+    val points: Int? = null,
+    val walletName: String = "",
+    val walletTotal: Double? = null,
+    val signedToday: Boolean? = null,
+    val statusText: String = "",
+    val updatedAt: Long = 0L,
+)
+
 /**
  * 原生小部件 / 快捷设置磁贴 / 接水监测服务读取 Compose 侧状态。
  *
@@ -34,6 +43,7 @@ data class OasisWidgetState(
 object WidgetPrefs {
     private const val PREFS_NAME = "oasis_prefs"
     private const val STATE_PREFS_NAME = "oasis_widget_state"
+    private const val POINTS_PREFS_NAME = "oasis_points_widget_state"
 
     private const val KEY_TOKEN = "token"
     private const val KEY_USER_ID = "user_id"
@@ -52,6 +62,12 @@ object WidgetPrefs {
     private const val KEY_STATE_LITERS = "liters"
     private const val KEY_STATE_STATUS = "status_text"
     private const val KEY_STATE_UPDATED_AT = "updated_at"
+    private const val KEY_POINTS = "points"
+    private const val KEY_WALLET_NAME = "wallet_name"
+    private const val KEY_WALLET_TOTAL = "wallet_total"
+    private const val KEY_SIGNED_TODAY = "signed_today"
+    private const val KEY_POINTS_STATUS = "status_text"
+    private const val KEY_POINTS_UPDATED_AT = "updated_at"
 
     private const val DEFAULT_AMOUNT_YUAN = OasisWaterEstimate.DEFAULT_AMOUNT_YUAN
     private const val DEFAULT_VOLUME_ML = OasisWaterEstimate.DEFAULT_VOLUME_ML
@@ -67,6 +83,53 @@ object WidgetPrefs {
 
     private fun statePrefs(context: Context): SharedPreferences =
         context.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE)
+
+    private fun pointsPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(POINTS_PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** 读取积分/水卡小部件缓存状态。 */
+    fun readPointsState(context: Context): OasisPointsWidgetState {
+        val p = pointsPrefs(context)
+        return OasisPointsWidgetState(
+            points = if (p.contains(KEY_POINTS)) p.getInt(KEY_POINTS, 0) else null,
+            walletName = p.getString(KEY_WALLET_NAME, "").orEmpty(),
+            walletTotal = if (p.contains(KEY_WALLET_TOTAL)) {
+                p.getString(KEY_WALLET_TOTAL, null)?.toDoubleOrNull()
+            } else {
+                null
+            },
+            signedToday = if (p.contains(KEY_SIGNED_TODAY)) {
+                p.getBoolean(KEY_SIGNED_TODAY, false)
+            } else {
+                null
+            },
+            statusText = p.getString(KEY_POINTS_STATUS, "").orEmpty(),
+            updatedAt = p.getLong(KEY_POINTS_UPDATED_AT, 0L),
+        )
+    }
+
+    /** 更新积分/水卡小部件缓存状态；只写入传入的非空字段。 */
+    fun updatePointsState(
+        context: Context,
+        points: Int? = null,
+        walletName: String? = null,
+        walletTotal: Double? = null,
+        signedToday: Boolean? = null,
+        statusText: String? = null,
+    ) {
+        val editor = pointsPrefs(context).edit()
+        if (points != null) editor.putInt(KEY_POINTS, points)
+        if (walletName != null) editor.putString(KEY_WALLET_NAME, walletName)
+        if (walletTotal != null) editor.putString(KEY_WALLET_TOTAL, walletTotal.toString())
+        if (signedToday != null) editor.putBoolean(KEY_SIGNED_TODAY, signedToday)
+        if (statusText != null) editor.putString(KEY_POINTS_STATUS, statusText)
+        editor.putLong(KEY_POINTS_UPDATED_AT, System.currentTimeMillis())
+        editor.apply()
+    }
+
+    fun clearPointsState(context: Context) {
+        pointsPrefs(context).edit().clear().apply()
+    }
 
     /** 读取小部件缓存状态；默认设备已切换时丢弃旧设备状态。 */
     fun readState(context: Context): OasisWidgetState {

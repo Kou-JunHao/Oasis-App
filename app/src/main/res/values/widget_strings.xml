@@ -28,6 +28,20 @@
     <string name="widget_status_monitoring_detail">已出水 %1$s · 接水监测中</string>
     <string name="widget_status_last_result">上次接水：%1$s</string>
 
+    <!-- 积分与水卡小部件 -->
+    <string name="points_widget_label">积分与水卡</string>
+    <string name="points_widget_title">Oasis 积分</string>
+    <string name="points_widget_description">查看积分、水卡余额与今日签到状态，快速进入签到或任务中心</string>
+    <string name="points_widget_wallet_placeholder">水卡 --</string>
+    <string name="points_widget_login">登录后查看积分与水卡</string>
+    <string name="points_widget_sign">去签到</string>
+    <string name="points_widget_tasks">任务中心</string>
+    <string name="points_widget_signed">今日已签到</string>
+    <string name="points_widget_unsigned">今日未签到</string>
+    <string name="points_widget_points_format">%1$d 积分</string>
+    <string name="points_widget_wallet_format">%1$s · ¥%2$s</string>
+    <string name="points_widget_updated">更新于 %1$s</string>
+
     <!-- 快捷设置磁贴 -->
     <string name="tile_label">启动设备</string>
     <string name="tile_status_starting">启动中…</string>

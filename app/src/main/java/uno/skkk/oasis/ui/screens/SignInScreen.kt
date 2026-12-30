@@ -57,6 +57,7 @@ fun SignInScreen(
     val signedCount = (0 until 7).count { index ->
         score != null && (score.weekMask and (1 shl index)) != 0
     }
+    val cooldownSeconds = rememberScoreCooldownSeconds(state.scoreCooldownUntil)
 
     ComplianceScreen(title = "每日签到", onBack = onBack) {
         OasisPanel(
@@ -102,14 +103,15 @@ fun SignInScreen(
                 Spacer(Modifier.width(8.dp))
                 AdaptiveButton(
                     onClick = onSignIn,
-                    enabled = hasDaily && !signedToday && !state.scoreBusy,
-                    prominent = hasDaily && !signedToday,
+                    enabled = hasDaily && !signedToday && !state.scoreBusy && cooldownSeconds <= 0,
+                    prominent = hasDaily && !signedToday && cooldownSeconds <= 0,
                     materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     AdaptiveText(
                         text = when {
                             state.scoreBusy -> "签到中"
                             signedToday -> "已完成"
+                            cooldownSeconds > 0 -> "${cooldownSeconds} 秒"
                             else -> "签到"
                         },
                         style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),

@@ -126,8 +126,8 @@ fun DevicesScreen(
     val groupLabels = remember(state.deviceGroups) { listOf("全部") + state.deviceGroups.map { it.name } }
     val selectedGroupIndex = groupIds.indexOf(state.activeGroupId).coerceAtLeast(0)
     val palette = OasisThemeTokens.palette
-    val onlineCount = visible.count { it.online == true }
-    val runningCount = visible.count { it.running == true }
+    val onlineCount = remember(visible) { visible.count { it.online == true } }
+    val runningCount = remember(visible) { visible.count { it.running == true } }
     val isFiltering = state.activeGroupId != "all" || state.deviceSearchQuery.isNotBlank()
 
     AdaptiveScrollColumn(

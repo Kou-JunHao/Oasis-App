@@ -58,6 +58,7 @@ fun TaskCenterScreen(
 ) {
     val activeScore = state.score
     val missions = activeScore?.missions.orEmpty()
+    val cooldownSeconds = rememberScoreCooldownSeconds(state.scoreCooldownUntil)
     var reasonMission by remember { mutableStateOf<ScoreMission?>(null) }
 
     ComplianceScreen(title = "任务中心", onBack = onBack) {
@@ -73,25 +74,29 @@ fun TaskCenterScreen(
                 )
             }
         } else {
-            val hasApply = missions.any { it.apply.isNotEmpty() }
-            val special = if (hasApply) {
-                missions.filter { OasisMissionPolicy.APPLY_SPECIAL in it.apply }
-            } else {
-                emptyList()
-            }
-            val daily = if (hasApply) {
-                missions.filter { OasisMissionPolicy.APPLY_DAILY in it.apply }
-            } else {
-                missions
-            }
-            val other = if (hasApply) {
-                missions.filter {
-                    OasisMissionPolicy.APPLY_SPECIAL !in it.apply &&
-                        OasisMissionPolicy.APPLY_DAILY !in it.apply
+            val grouped = remember(missions) {
+                val hasApply = missions.any { it.apply.isNotEmpty() }
+                val special = if (hasApply) {
+                    missions.filter { OasisMissionPolicy.APPLY_SPECIAL in it.apply }
+                } else {
+                    emptyList()
                 }
-            } else {
-                emptyList()
+                val daily = if (hasApply) {
+                    missions.filter { OasisMissionPolicy.APPLY_DAILY in it.apply }
+                } else {
+                    missions
+                }
+                val other = if (hasApply) {
+                    missions.filter {
+                        OasisMissionPolicy.APPLY_SPECIAL !in it.apply &&
+                            OasisMissionPolicy.APPLY_DAILY !in it.apply
+                    }
+                } else {
+                    emptyList()
+                }
+                Triple(special, daily, other)
             }
+            val (special, daily, other) = grouped
             listOf(
                 "特别任务" to special,
                 "每日任务" to daily,
@@ -105,6 +110,7 @@ fun TaskCenterScreen(
                                 mission = mission,
                                 score = activeScore,
                                 isBusy = state.scoreBusy,
+                                cooldownSeconds = cooldownSeconds,
                                 onOpen = { onOpenMission(mission) },
                                 onDirectClaim = { onDirectClaim(mission) },
                                 onShowReason = { reasonMission = mission },
@@ -139,6 +145,7 @@ private fun TaskRow(
     mission: ScoreMission,
     score: OasisScore,
     isBusy: Boolean,
+    cooldownSeconds: Int,
     onOpen: () -> Unit,
     onDirectClaim: () -> Unit,
     onShowReason: () -> Unit,
@@ -218,13 +225,14 @@ private fun TaskRow(
             if (availability.action == OasisMissionAction.DirectClaim) {
                 AdaptiveButton(
                     onClick = onDirectClaim,
-                    enabled = !isBusy,
+                    enabled = !isBusy && cooldownSeconds <= 0,
                     prominent = true,
                     materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     AdaptiveText(
                         text = when {
                             isBusy -> "提交中…"
+                            cooldownSeconds > 0 -> "${cooldownSeconds} 秒后"
                             else -> "一键领取"
                         },
                         style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),

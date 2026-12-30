@@ -56,9 +56,11 @@ fun MissionDetailScreen(
     onOpenWebTask: (() -> Unit)? = null,
     claiming: Boolean = false,
     onDirectClaim: (() -> Unit)? = null,
+    cooldownUntil: Long = 0L,
 ) {
     val palette = OasisThemeTokens.palette
     val availability = OasisMissionPolicy.availability(mission, progress, total)
+    val cooldownSeconds = rememberScoreCooldownSeconds(cooldownUntil)
     val statusColor = when (availability.action) {
         OasisMissionAction.UnavailableSsv -> palette.caution
         else -> palette.neutral
@@ -145,12 +147,16 @@ fun MissionDetailScreen(
                 Spacer(Modifier.height(12.dp))
                 AdaptiveButton(
                     onClick = { onDirectClaim.invoke() },
-                    enabled = !claiming,
+                    enabled = !claiming && cooldownSeconds <= 0,
                     prominent = true,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     AdaptiveText(
-                        text = if (claiming) "提交中…" else "一键领取 +${mission.score} 积分",
+                        text = when {
+                            claiming -> "提交中…"
+                            cooldownSeconds > 0 -> "${cooldownSeconds} 秒后可领取"
+                            else -> "一键领取 +${mission.score} 积分"
+                        },
                         style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
                         color = LocalContentColor.current,
                     )

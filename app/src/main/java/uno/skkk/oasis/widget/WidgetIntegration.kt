@@ -6,6 +6,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import uno.skkk.oasis.data.OasisDevice
+import uno.skkk.oasis.data.OasisScore
+import uno.skkk.oasis.data.OasisWallet
+import java.time.LocalDate
 
 /**
  * Compose 界面接入小部件默认设备的轻量 helper（不依赖 Compose，任何屏幕可直接调用）。
@@ -114,6 +117,37 @@ object WidgetIntegration {
     /** 通知原生侧刷新所有小部件（登录态、设备备注或估算设置变化后可调用）。 */
     fun refreshWidgets(context: Context) {
         WidgetPrefs.refreshWidgets(context)
+        OasisPointsWidgetProvider.refreshAll(context)
+    }
+
+    /** 将 App 内已加载的积分、水卡与签到状态同步到积分小部件。 */
+    fun syncPointsWidget(
+        context: Context,
+        score: OasisScore?,
+        wallets: List<OasisWallet>?,
+    ) {
+        if (score == null && wallets == null) return
+        val weekday = LocalDate.now().dayOfWeek.value
+        val signedToday = score?.let { (it.weekMask and (1 shl (weekday - 1))) != 0 }
+        val wallet = wallets?.firstOrNull()
+        val current = WidgetPrefs.readPointsState(context)
+        val points = score?.validScore
+        val walletName = wallet?.name
+        val walletTotal = wallet?.total
+        val changed = points != null && points != current.points ||
+            walletName != null && walletName != current.walletName ||
+            walletTotal != null && walletTotal != current.walletTotal ||
+            signedToday != null && signedToday != current.signedToday
+        if (!changed) return
+        WidgetPrefs.updatePointsState(
+            context,
+            points = points,
+            walletName = walletName,
+            walletTotal = walletTotal,
+            signedToday = signedToday,
+            statusText = "",
+        )
+        OasisPointsWidgetProvider.refreshAll(context)
     }
 
     /** 从 App 内直接启动默认设备（与桌面小部件/磁贴走同一监测服务）。 */

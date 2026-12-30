@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
@@ -44,6 +45,7 @@ fun SettingsScreen(
     onOpenAbout: () -> Unit,
     onOpenSupportAuthor: () -> Unit,
     onOpenFeedback: () -> Unit,
+    onOpenEmail: () -> Unit,
     onOpenGitHub: () -> Unit,
 ) {
     val user = state.user
@@ -154,6 +156,14 @@ fun SettingsScreen(
                         description = "前往 GitHub Issues 提交问题",
                         icon = Icons.Rounded.BugReport,
                         onClick = onOpenFeedback,
+                    )
+                }
+                item(key = "email") {
+                    NativeSettingsNavigationItem(
+                        title = "邮箱反馈",
+                        description = "skkk@skkk.uno",
+                        icon = Icons.Rounded.Email,
+                        onClick = onOpenEmail,
                     )
                 }
                 item(key = "github") {

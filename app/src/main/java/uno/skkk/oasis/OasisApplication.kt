@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import uno.skkk.oasis.data.OasisClientVersion
+import uno.skkk.oasis.data.OasisLegacyMigration
 
 class OasisApplication : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -39,6 +40,7 @@ class OasisApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        OasisLegacyMigration.migrate(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val enabled = getSharedPreferences("oasis_ui_prefs", MODE_PRIVATE)
                 .getBoolean("predictive_back", true)
