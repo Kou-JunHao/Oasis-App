@@ -2,6 +2,7 @@ package uno.skkk.oasis.ui
 
 import android.app.Application
 import android.content.Context
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +46,9 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.mode.LocalMiuixVisualStyle
 import io.github.xiaotong6666.uihelper.mode.MiuixVisualStyle
+import io.github.xiaotong6666.uihelper.mode.UiMode
 import kotlinx.coroutines.delay
+import uno.skkk.oasis.OasisApplication
 import uno.skkk.oasis.data.OasisDevice
 import uno.skkk.oasis.data.OasisOrder
 import uno.skkk.oasis.data.OasisMirrorStore
@@ -91,6 +94,7 @@ import uno.skkk.oasis.widget.WidgetIntegration
 @Composable
 fun OasisApp() {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val application = context.applicationContext as Application
     val prefs = remember(application) { application.getSharedPreferences("oasis_prefs", Context.MODE_PRIVATE) }
     val uriHandler = LocalUriHandler.current
@@ -188,6 +192,8 @@ fun OasisApp() {
             uiMode = appearance.style,
             dynamicColor = appearance.dynamicColor,
             seedColor = androidx.compose.ui.graphics.Color(appearance.seedColor),
+            paletteStyle = appearance.paletteStyle,
+            colorSpec = appearance.colorSpec,
         ) {
             Box(
                 modifier = Modifier
@@ -357,6 +363,13 @@ fun OasisApp() {
                             onMiuixStyleChange = appearanceStore::setMiuixStyle,
                             seedColor = appearance.seedColor,
                             onSeedColorChange = appearanceStore::setSeedColor,
+                            onPaletteStyleChange = appearanceStore::setPaletteStyle,
+                            onColorSpecChange = appearanceStore::setColorSpec,
+                            onPredictiveBackChange = { enabled ->
+                                appearanceStore.setPredictiveBack(enabled)
+                                OasisApplication.setEnableOnBackInvokedCallback(application.applicationInfo, enabled)
+                                activity?.recreate()
+                            },
                         )
                         return@Box
                     }
@@ -538,7 +551,11 @@ fun OasisApp() {
                     items = items,
                     selectedIndex = selectedIndex,
                     onSelectedIndexChange = { selectedIndex = it },
-                    topBarMode = NavigationShellTopBarMode.Collapsed,
+                    topBarMode = if (appearance.style == UiMode.Material) {
+                        NavigationShellTopBarMode.Scrollable
+                    } else {
+                        NavigationShellTopBarMode.Collapsed
+                    },
                     modifier = Modifier.fillMaxSize(),
                 ) { pageIndex, contentPadding, _, pageModifier ->
                     when (pageIndex) {

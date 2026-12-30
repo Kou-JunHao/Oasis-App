@@ -51,6 +51,8 @@ public fun OasisTheme(
     uiMode: UiMode = resolveOasisStyle(null),
     dynamicColor: Boolean = true,
     seedColor: Color = Color(0xFF3482FF),
+    paletteStyle: String = "TonalSpot",
+    colorSpec: String = "SPEC_2025",
     content: @Composable () -> Unit,
 ) {
     val baseScheme = if (darkTheme) DarkMonochromeScheme else LightMonochromeScheme
@@ -68,6 +70,8 @@ public fun OasisTheme(
     }
 
     val style = resolveOasisStyle(uiMode.value)
+    val paletteStyleOption = remember(paletteStyle) { oasisPaletteStyle(paletteStyle) }
+    val colorSpecOption = remember(paletteStyle, colorSpec) { oasisColorSpecVersion(paletteStyle, colorSpec) }
     val appMaterialScheme = if (style == UiMode.Material) {
         val seed = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (darkTheme) {
@@ -82,8 +86,8 @@ public fun OasisTheme(
         rememberDynamicColorScheme(
             seedColor = seed,
             isDark = darkTheme,
-            style = PaletteStyle.TonalSpot,
-            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+            style = paletteStyleOption,
+            specVersion = colorSpecOption,
         )
     } else null
     val appGlassScheme = if (style == UiMode.Glasmio) remember(darkTheme) { glassScheme(darkTheme) } else null
@@ -150,3 +154,21 @@ public fun OasisTheme(
         }
     }
 }
+
+internal fun oasisPaletteStyle(name: String): PaletteStyle = when (name) {
+    "Neutral" -> PaletteStyle.Neutral
+    "Vibrant" -> PaletteStyle.Vibrant
+    "Expressive" -> PaletteStyle.Expressive
+    "Rainbow" -> PaletteStyle.Rainbow
+    "FruitSalad" -> PaletteStyle.FruitSalad
+    "Monochrome" -> PaletteStyle.Monochrome
+    "Fidelity" -> PaletteStyle.Fidelity
+    "Content" -> PaletteStyle.Content
+    else -> PaletteStyle.TonalSpot
+}
+
+internal fun oasisColorSpecVersion(paletteStyle: String, colorSpec: String): ColorSpec.SpecVersion =
+    when (effectiveOasisColorSpec(paletteStyle, colorSpec)) {
+        "SPEC_2021" -> ColorSpec.SpecVersion.SPEC_2021
+        else -> ColorSpec.SpecVersion.SPEC_2025
+    }

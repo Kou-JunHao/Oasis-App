@@ -11,6 +11,7 @@
 | Kotlin、kotlinx-coroutines-android | Apache-2.0 |
 | com.squareup.okhttp3:okhttp | Apache-2.0 |
 | com.google.code.gson:gson | Apache-2.0 |
+| org.lsposed.hiddenapibypass:hiddenapibypass（Android 14+ 动态预测性返回开关） | Apache-2.0 |
 | junit:junit（仅单元测试） | EPL-1.0 |
 
 ## 四套 UI 组件库

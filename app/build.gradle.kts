@@ -77,6 +77,7 @@ dependencies {
     implementation("com.materialkolor:material-color-utilities:6.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.google.code.gson:gson:2.11.0")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
     implementation("androidx.camera:camera-core:1.3.1")
     implementation("androidx.camera:camera-camera2:1.3.1")
     implementation("androidx.camera:camera-lifecycle:1.3.1")

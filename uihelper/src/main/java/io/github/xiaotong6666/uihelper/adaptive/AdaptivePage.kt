@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberScrollState
@@ -111,8 +112,19 @@ fun SettingsSection(
 
     Column {
         SettingsGroupHeader(title)
-        Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
-            SettingsGroup(content)
+        if (LocalUiMode.current == UiMode.Material) {
+            // NativeSettingsSegmentedGroup already renders M3 expressive segmented rows; wrapping
+            // them in SettingsGroupMaterial's tonal card would hide the 2dp gaps between rows.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding),
+                content = content,
+            )
+        } else {
+            Box(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                SettingsGroup(content)
+            }
         }
     }
 }

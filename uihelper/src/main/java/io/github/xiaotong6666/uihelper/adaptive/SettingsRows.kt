@@ -21,15 +21,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
@@ -71,6 +72,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.composefluent.FluentTheme
@@ -241,7 +243,7 @@ fun NativeSettingsGroup(
         UiMode.Fluent -> FluentContent {
             Column(
                 modifier = modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 content = content,
             )
         }
@@ -287,7 +289,7 @@ fun nativeSettingsSegmentShape(
 
 @Composable
 fun NativeSettingsItemColors(
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     supportingColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ): ListItemColors = ListItemDefaults.segmentedColors(
@@ -562,12 +564,12 @@ fun NativeSettingsNavigationItem(
             leadingContent = icon?.let {
                 { NativeSettingsIconTile(icon = it) }
             },
-            supportingContent = description?.let {
-                { Text(it) }
+            supportingContent = description?.takeIf { it.isNotBlank() }?.let { text ->
+                { Text(text) }
             },
             trailingContent = {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -736,7 +738,9 @@ fun NativeSettingsListPreference(
                         )
                     }
                 },
-                supportingContent = { Text(description) },
+                supportingContent = description.takeIf { it.isNotBlank() }?.let { text ->
+                    { Text(text) }
+                },
                 trailingContent = {
                     Text(
                         text = items[safeIndex],
@@ -936,7 +940,9 @@ fun NativeSettingsToggleItem(
                 leadingContent = icon?.let {
                     { NativeSettingsIconTile(icon = it, materialTint = FluentTheme.colors.text.text.secondary) }
                 },
-                supportingContent = { WrapSafeText(text = description) },
+                supportingContent = description.takeIf { it.isNotBlank() }?.let { text ->
+                    { WrapSafeText(text = text) }
+                },
                 trailingContent = {
                     Box(Modifier.clearAndSetSemantics {}) {
                         FluentSwitcher(
@@ -975,22 +981,24 @@ fun NativeSettingsToggleItem(
                 leadingContent = icon?.let {
                     { NativeSettingsIconTile(icon = it, materialTint = materialIconTint) }
                 },
-                supportingContent = { WrapSafeText(text = description) },
+                supportingContent = description.takeIf { it.isNotBlank() }?.let { text ->
+                    { WrapSafeText(text = text) }
+                },
                 trailingContent = {
                     Switch(
                         checked = checked,
                         onCheckedChange = null,
-                        thumbContent = if (checked) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize),
-                                )
-                            }
-                        } else {
-                            null
+                        thumbContent = {
+                            Icon(
+                                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
                         },
+                        colors = SwitchDefaults.colors(
+                            checkedIconColor = MaterialTheme.colorScheme.primary,
+                            uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
                     )
                 },
             )
@@ -1064,7 +1072,9 @@ fun NativeSettingsDropdownItem(
                 leadingContent = icon?.let {
                     { NativeSettingsIconTile(icon = it, materialTint = FluentTheme.colors.text.text.secondary) }
                 },
-                supportingContent = { Text(description) },
+                supportingContent = description.takeIf { it.isNotBlank() }?.let { text ->
+                    { Text(text) }
+                },
                 trailingContent = {
                     Box {
                         FluentDropDownButton(onClick = { expanded = true }) {
@@ -1118,29 +1128,19 @@ fun NativeSettingsDropdownItem(
                     leadingContent = icon?.let {
                         { NativeSettingsIconTile(icon = it, materialTint = materialIconTint) }
                     },
-                    supportingContent = { Text(description) },
+                    supportingContent = description.takeIf { it.isNotBlank() }?.let { text ->
+                        { Text(text) }
+                    },
                     trailingContent = {
-                        Row(
-                            modifier = Modifier
-                                .background(materialSelectionContainerColor, MaterialTheme.shapes.small)
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = items[safeIndex],
-                                color = materialSelectionContentColor,
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Icon(
-                                imageVector = Icons.Rounded.ArrowDropDown,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = materialSelectionContentColor,
-                            )
-                        }
+                        Text(
+                            text = items[safeIndex],
+                            modifier = Modifier.widthIn(max = 168.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.End,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     },
                 )
                 OffsetAnchoredPopupMenu(

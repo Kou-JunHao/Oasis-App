@@ -14,7 +14,59 @@ data class OasisAppearance(
     val fluentCoolMica: Boolean = false,
     val miuixStyle: OasisMiuixStyle = OasisMiuixStyle.Os4,
     val seedColor: Long = 0xFF3482FF,
+    val paletteStyle: String = "TonalSpot",
+    val colorSpec: String = "SPEC_2025",
+    val predictiveBack: Boolean = true,
 )
+
+/** Material Color Utilities 调色方案（与 KernelSU / material-kolor 的命名一致）。 */
+val OasisPaletteStyles: List<String> = listOf(
+    "TonalSpot",
+    "Neutral",
+    "Vibrant",
+    "Expressive",
+    "Rainbow",
+    "FruitSalad",
+    "Monochrome",
+    "Fidelity",
+    "Content",
+)
+
+val OasisPaletteStyleLabels: List<String> = listOf(
+    "色调强调",
+    "中性",
+    "鲜艳",
+    "表现力",
+    "彩虹",
+    "水果沙拉",
+    "单色",
+    "高保真",
+    "内容色",
+)
+
+/** 色彩规范可选值。 */
+fun oasisColorSpecChoices(paletteStyle: String): List<String> {
+    val style = paletteStyle.takeIf { it in OasisPaletteStyles } ?: "TonalSpot"
+    return if (style in setOf("TonalSpot", "Neutral", "Vibrant", "Expressive")) {
+        listOf("SPEC_2021", "SPEC_2025")
+    } else {
+        listOf("SPEC_2021")
+    }
+}
+
+/** 旧版本保存的色彩规范在切换调色方案后自动回退到可用规范。 */
+fun effectiveOasisColorSpec(paletteStyle: String, colorSpec: String): String {
+    val style = paletteStyle.takeIf { it in OasisPaletteStyles } ?: "TonalSpot"
+    val requested = if (colorSpec == "SPEC_2021") "SPEC_2021" else "SPEC_2025"
+    return if (
+        requested == "SPEC_2025" &&
+        style !in setOf("TonalSpot", "Neutral", "Vibrant", "Expressive")
+    ) {
+        "SPEC_2021"
+    } else {
+        requested
+    }
+}
 
 class OasisAppearanceStore(context: Context) {
     private val prefs = context.getSharedPreferences("oasis_ui_prefs", Context.MODE_PRIVATE)
@@ -34,6 +86,12 @@ class OasisAppearanceStore(context: Context) {
         } else {
             OasisMiuixStyle.Os4
         }
+        val paletteStyle = prefs.getString("palette_style", "TonalSpot")
+            ?.takeIf { it in OasisPaletteStyles } ?: "TonalSpot"
+        val colorSpec = effectiveOasisColorSpec(
+            paletteStyle,
+            prefs.getString("color_spec", "SPEC_2025") ?: "SPEC_2025",
+        )
         return OasisAppearance(
             style = style,
             darkMode = prefs.getInt("dark_mode", 0).coerceIn(0, 2),
@@ -41,6 +99,9 @@ class OasisAppearanceStore(context: Context) {
             fluentCoolMica = prefs.getBoolean("fluent_cool_mica", false),
             miuixStyle = miuixStyle,
             seedColor = prefs.getLong("seed_color", 0xFF3482FF),
+            paletteStyle = paletteStyle,
+            colorSpec = colorSpec,
+            predictiveBack = prefs.getBoolean("predictive_back", true),
         )
     }
 
@@ -72,5 +133,26 @@ class OasisAppearanceStore(context: Context) {
     fun setSeedColor(color: Long) {
         prefs.edit().putLong("seed_color", color).apply()
         _state.value = _state.value.copy(seedColor = color)
+    }
+
+    fun setPaletteStyle(style: String) {
+        val resolved = style.takeIf { it in OasisPaletteStyles } ?: "TonalSpot"
+        val nextSpec = effectiveOasisColorSpec(resolved, _state.value.colorSpec)
+        prefs.edit()
+            .putString("palette_style", resolved)
+            .putString("color_spec", nextSpec)
+            .apply()
+        _state.value = _state.value.copy(paletteStyle = resolved, colorSpec = nextSpec)
+    }
+
+    fun setColorSpec(spec: String) {
+        val resolved = effectiveOasisColorSpec(_state.value.paletteStyle, spec)
+        prefs.edit().putString("color_spec", resolved).apply()
+        _state.value = _state.value.copy(colorSpec = resolved)
+    }
+
+    fun setPredictiveBack(enabled: Boolean) {
+        prefs.edit().putBoolean("predictive_back", enabled).apply()
+        _state.value = _state.value.copy(predictiveBack = enabled)
     }
 }

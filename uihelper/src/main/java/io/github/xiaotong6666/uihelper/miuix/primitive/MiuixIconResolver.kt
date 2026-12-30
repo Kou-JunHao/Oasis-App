@@ -35,6 +35,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.ContactsCircle
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.DisplayBrightness
+import top.yukonga.miuix.kmp.icon.symbol.DoodlePen
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Email
 import top.yukonga.miuix.kmp.icon.symbol.ExpandMore1
@@ -75,10 +77,12 @@ import top.yukonga.miuix.kmp.icon.symbol.Stopwatch
 import top.yukonga.miuix.kmp.icon.symbol.Tasks
 import top.yukonga.miuix.kmp.icon.symbol.Timer
 import top.yukonga.miuix.kmp.icon.symbol.Theme
+import top.yukonga.miuix.kmp.icon.symbol.ThemeCategories
 import top.yukonga.miuix.kmp.icon.symbol.Translate
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Update
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
+import top.yukonga.miuix.kmp.icon.symbol.Wallpaper
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import java.util.concurrent.ConcurrentHashMap
@@ -146,7 +150,12 @@ private fun nativeSymbol(name: String): VariableSymbol? = when (name) {
     "NotificationsActive" -> MiuixIcons.Symbol.Alarm
     "OpenInNew" -> MiuixIcons.Symbol.Forward
     "QuestionMark" -> MiuixIcons.Symbol.Help
-    "Palette", "ColorLens", "BlurOn", "DarkMode" -> MiuixIcons.Symbol.Theme
+    "Palette" -> MiuixIcons.Symbol.ThemeCategories
+    "Style" -> MiuixIcons.Symbol.DoodlePen
+    "Tune" -> MiuixIcons.Symbol.Tune
+    "ColorLens" -> MiuixIcons.Symbol.Theme
+    "BlurOn" -> MiuixIcons.Symbol.Wallpaper
+    "DarkMode" -> MiuixIcons.Symbol.DisplayBrightness
     "Person" -> MiuixIcons.Symbol.Contacts
     "PlayCircle" -> MiuixIcons.Symbol.Play
     "PushPin" -> MiuixIcons.Symbol.Pin

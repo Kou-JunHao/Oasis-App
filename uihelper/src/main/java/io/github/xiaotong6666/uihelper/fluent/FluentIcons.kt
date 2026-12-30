@@ -35,6 +35,7 @@ import io.github.composefluent.icons.regular.Badge
 import io.github.composefluent.icons.regular.BookOpen
 import io.github.composefluent.icons.regular.Bot
 import io.github.composefluent.icons.regular.Box
+import io.github.composefluent.icons.regular.Blur
 import io.github.composefluent.icons.regular.BranchFork
 import io.github.composefluent.icons.regular.Bug
 import io.github.composefluent.icons.regular.Calculator
@@ -43,6 +44,7 @@ import io.github.composefluent.icons.regular.Certificate
 import io.github.composefluent.icons.regular.Checkmark
 import io.github.composefluent.icons.regular.CheckmarkCircle
 import io.github.composefluent.icons.regular.ChevronDown
+import io.github.composefluent.icons.regular.Color
 import io.github.composefluent.icons.regular.ChevronLeft
 import io.github.composefluent.icons.regular.ChevronRight
 import io.github.composefluent.icons.regular.ChevronUp
@@ -119,6 +121,7 @@ import io.github.composefluent.icons.regular.ShieldKeyhole
 import io.github.composefluent.icons.regular.Sparkle
 import io.github.composefluent.icons.regular.Star
 import io.github.composefluent.icons.regular.Storage
+import io.github.composefluent.icons.regular.StyleGuide
 import io.github.composefluent.icons.regular.Timer
 import io.github.composefluent.icons.regular.Warning
 import io.github.composefluent.icons.regular.Wallet
@@ -236,7 +239,10 @@ internal fun resolveFluentIcon(icon: ImageVector, filled: Boolean = false): Imag
         "MenuBook" -> Icons.Regular.BookOpen
         "MoreHoriz" -> Icons.Regular.MoreHorizontal
         "MoreVert" -> Icons.Regular.MoreVertical
-        "Palette", "ColorLens", "BlurOn" -> Icons.Regular.PaintBrush
+        "Palette" -> Icons.Regular.PaintBrush
+        "Style" -> Icons.Regular.StyleGuide
+        "ColorLens" -> Icons.Regular.Color
+        "BlurOn" -> Icons.Regular.Blur
         "DarkMode" -> Icons.Regular.WeatherMoon
         "PlayCircle" -> Icons.Regular.PlayCircle
         "PushPin" -> Icons.Regular.Pin

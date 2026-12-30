@@ -18,7 +18,9 @@
 
 package io.github.xiaotong6666.uihelper.adaptive
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -191,7 +193,10 @@ fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     when (LocalUiMode.current) {
         UiMode.Miuix -> SettingsGroupMiuix(content)
         UiMode.Glasmio -> GlasmioContent { GlasmioGroupedList(content = content) }
-        UiMode.Material, UiMode.Fluent -> SettingsGroupMaterial(content)
+        UiMode.Material -> SettingsGroupMaterial(content)
+        // Fluent rows are individual cards; a Material tonal card behind them would fill the
+        // gaps between cards with the same color and make adjacent rows look joined.
+        UiMode.Fluent -> Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
 }
 

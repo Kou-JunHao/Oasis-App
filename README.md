@@ -18,7 +18,7 @@ Oasis 是一个无广告的简洁控制客户端，包名 `uno.skkk.oasis`。当
 
 | 风格 | 原生库 | 说明 |
 |---|---|---|
-| Material | `androidx.compose.material3` 1.6.0-alpha03 + `MaterialExpressiveTheme` + `materialkolor` 6.1.0 | Material 3 Expressive，莫奈动态取色 |
+| Material | `androidx.compose.material3` 1.6.0-alpha03 + `MaterialExpressiveTheme` + `materialkolor` 6.1.0 | Material 3 Expressive：大标题可收起 `LargeFlexibleTopAppBar`、`ShortNavigationBar`、无外层底卡的 `SegmentedListItem` 分段卡片、实时主题预览 + 色块 + 连接式 `ToggleButton`；支持 9 种 PaletteStyle、Material 2021/2025 ColorSpec 与莫奈动态取色 |
 | MIUIX | `top.yukonga.miuix.kmp` 0.9.5-rc06（经 `uihelper` 引入） | KernelSU 同款 Miuix：OS4 实时玻璃顶栏与悬浮胶囊底栏，可切 OS3 |
 | Fluent | `io.github.compose-fluent:fluent-android` 0.2.0-SNAPSHOT | WinUI 3 / Fluent 2，支持冷雾 Mica |
 | Glasmio | `io.github.neoruaa.glasmio` 0.1.7 | 液态玻璃材质、折叠大标题、玻璃底栏 |
@@ -44,13 +44,16 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 
 - **登录**：图形验证码 + 短信验证码 + 3.1.10+ keyed BLAKE3 登录签名（服务器时间校正）；登录态保存在 `oasis_prefs`，兼容本地 token 注入验证
 - **设备**：状态 Hero 卡片与分组列表；列表与在线/运行状态、启动/停止、15 秒前台轮询；本地设备分组的新增/重命名/删除/筛选、备注（≤30 字）、置顶、搜索（备注/名称/ID/地址）；详情页 5 秒轮询（累计出水量、实时流速、脉冲、工作模式、错误码、付费方式、分路）；手输设备 ID 添加、CameraX + ML Kit 扫码添加、二次确认删除；可设为桌面小部件/快捷磁贴默认设备
-- **钱包与积分**：用户信息、多钱包余额（总余额/现金/赠送）、钱包明细（线上/线下 × 现金/赠送）、钱包排序与恢复默认；积分 Hero 卡片、每日签到、7 天签到日历与连签奖励规则、任务执行（`popsreen` 可提交，`1705776998` 需官方激励视频不直发，30 秒冷却）、积分明细与可自定义比例的用水估算（显示开关、基准金额/水量、恢复默认）；积分兑换到水卡余额（账单核对、待确认不重试）；钱包充值产品列表 + 支付宝订单/支付流程
-- **订单**：分页与去重加载、按状态筛选（全部/未付款/待确认/已付款/订单失败/已取消）、订单详情（`bill/view-full`）、取消订单（仅未付款/待确认显示，二次确认；`bill/cancel` 为旧 Oasis 接口，当前账号没有可取消订单，仅完成逻辑与构建验证）
+- **钱包与积分**：钱包页改为概览（积分 Hero、常用功能、水卡总览入口）；每日签到独立二级页（7 天签到日历、连签奖励、水卡/快捷签到）；任务中心独立二级页（与官方 `mission-lst` 同步，按 `apply` 分特别/每日任务，显示官方进度与完成方式：SSV `1705776998` 暂不可用，`popsreen` 支持一键直接领取（服务端固定 +10，每日 3 次，当前账号今日已满显示“明天再来”），`yuyuetui_2/3` 在应用内打开官方 H5 页面并通过 `harmonyAndroidScore` JS 桥完成后刷新，`mm_yuanwei` 需官方 App）；积分明细与可自定义比例的用水估算、积分兑换、水卡列表、水卡明细（线上/线下 × 现金/赠送）与排序、充值均为独立二级页面
+- **订单**：分页与去重加载、按状态筛选（全部/未付款/待确认/已付款/订单失败/已取消）、订单详情独立二级页面（`bill/view-full`）、取消订单（仅未付款/待确认显示，二次确认；`bill/cancel` 为旧 Oasis 接口，当前账号没有可取消订单，仅完成逻辑与构建验证）
 - **更新**：GitHub Release 检查（语义版本比较、按 ABI 选择 APK）、GitHub 镜像源（官方 / gh-proxy 预设 + 自定义增删、选择持久化、失败回退、APK 下载地址镜像改写）、自动检查更新开关、更新说明弹窗（清理 Markdown 标记）、DownloadManager 下载与安装器调用
 - **桌面能力**：桌面小部件、快捷设置磁贴、接水监测前台服务（10 秒用量轮询 / 30 秒积分流水结算）及通知
-- **外观与设置**：四套真实 UI 库切换，主题深浅/跟随系统、Material 动态取色与主题色、MIUIX OS3/OS4、Fluent 冷雾质感；伪装版本号（自定义 `VersionCode` / `User-Agent`，留空恢复 3.1.11）
+- **外观与设置**：设置页改为概览 + 五个独立二级页（外观与主题、更新与镜像、伪装版本号、账号、支持与关于）；四套真实 UI 库切换，应用内图标随 UI 风格映射到对应原生图标集（Material Icons / Miuix Symbols / Fluent Icons / Glasmio SF Symbols）
+- **主题与视觉（Round 6）**：Material 对齐 KernelSU 的 M3 Expressive 结构——主界面使用可滚动收起的大标题顶栏、二级页使用 `LargeFlexibleTopAppBar`、设置组不再套 `TonalCardMaterial` 而由 `SegmentedListItem` 自身形成 2dp 间隙分段卡片、下拉项右侧采用主色文本、开关使用 Check/Close 图标；主题页提供实时手机预览卡、横向主题色块（含跟随系统取色）、连接式 Expressive 主题模式按钮、9 种调色方案与 Material 2021/2025 色彩规范。Fluent 设置组不再被 Material 底卡填满间隙，行间恢复页面背景色；Material 卡片默认容器为 `surfaceBright`。MIUIX 风格只显示 `OS4` / `OS3` 两项，不出现 KernelSU 字样
+- **预测性返回手势**：AndroidManifest 启用 `android:enableOnBackInvokedCallback="true"`；主界面切换使用 `NavigationBackHandler`，二级页 `BackHandler` 正常响应返回。Android 14+ 在“外观与主题 → 导航与手势”提供“预测性返回手势”开关，移植 KernelSU 方案通过 `HiddenApiBypass` 动态修改 `ApplicationInfo.setEnableOnBackInvokedCallback` 并重建 Activity（Android 13 设备固定由 Manifest 启用，不显示该开关）
+- **客户端伪装**：请求头 `ApplicationType: 1,1`、`VersionCode`、`User-Agent: Android_ilife798_<version>`；伪装版本号移植旧 Oasis 逻辑——用户自定义 > 原厂小米商店动态抓取（3.1.11，桌面 UA，5 秒超时）> 本地缓存 > 内置基线；失败进入 10 分钟冷却；启动时后台刷新，设置页可手动检查并显示来源/上次检查时间
 - **合规与帮助**：首次启动免责声明（5 秒后可同意）、隐私协议、用户协议、开源许可、帮助 FAQ（`/h5/data.json`）、在线客服（`sys/ticket` 后打开官方客服页）、支持作者入口、版本与 UI 库信息
-- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量；`OasisUpdateCheckerTest` 覆盖版本比较、ABI 选包、镜像 URL 与自定义镜像编码；`OasisWaterEstimateTest` 覆盖用水估算比例与格式化；`OasisClientVersionTest` 覆盖伪装版本号校验；`OasisOrderPolicyTest` 覆盖订单取消状态门槛；`QrParserTest` 覆盖设备二维码解析（共 16 项）
+- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量；`OasisUpdateCheckerTest` 覆盖版本比较、ABI 选包、镜像 URL 与自定义镜像编码；`OasisWaterEstimateTest` 覆盖用水估算比例与格式化；`OasisClientVersionTest` 覆盖伪装版本号校验/商店 HTML 解析；`OasisMissionPolicyTest` 覆盖官方进度、SSV、直领与网页任务策略；`OasisWebTaskTest` 覆盖 H5 URL 组装；`OasisOrderPolicyTest` 覆盖订单取消状态门槛；`OasisAppearanceTest` 覆盖主题色方案/色彩规范回退与选项对齐；`QrParserTest` 覆盖设备二维码解析（共 23 项）
 
 ## 尚未移植
 
