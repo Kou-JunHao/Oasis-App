@@ -57,13 +57,13 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 - 提交工单/我的工单
 - 推送通知（官方 API 未发现推送 SDK）、多设备类型详情（门锁、考勤、BLE 等，当前账号均为水控/直饮机）
 
-## Redroid 硬件 GPU 实验状态
+## Redroid 硬件 GPU 加速状态
 
-- 临时容器（5556）已验证：bionic 进程内 Polygon（Mesa 24.0.8 Android no-DRM）+ Gallium D3D12 可在宿主 RX 580 上真实渲染，`eglprobe` 回读正确；SurfaceFlinger 的 `GLES` 可报告 `Microsoft Corporation, D3D12 (Radeon RX 580 Series)`。
-- 格式矩阵定位并规避了 Mesa 24.0.8 拒绝 `GL_BGRA8_EXT` 内部格式的问题：`MESA_EXTENSION_OVERRIDE=-GL_EXT_texture_format_BGRA8888` 消除了 Settings/launcher/Oasis 的 `glTexSubImage2D invalid texture level 0`。
-- **混合路线（app 进程 D3D12 + SF 保持 SwiftShader）**：Settings/launcher 正常显示（`screencap` 1080x1920、218 色），真实 Oasis 3.1.11 APK 的 Splash/隐私弹窗画面可见；但 systemui 在 Mesa 注入下仍崩溃：`texspy` 已定位到 HWUI/Skia 在 `glEGLImageTargetTexture2DOES` 绑定的纹理上调用 `glTexSubImage2D`，Polygon/Mesa 的 CPU-staging DRIimage 纹理没有常规 level 0 存储，无法靠环境变量规避，需改 Mesa/Polygon 或隔离 systemui 注入。Oasis WebView 主界面全黑，全 D3D12 SurfaceFlinger 的 RenderEngine FBO 失败仍在，因此暂不能切换。
-- 已额外验证：隐藏 GLES 扩展串（`GL_OES_EGL_image` / `GL_EXT_EGL_image_storage`）与让 Mesa `eglGetProcAddress` 对 EGLImage 入口返回 NULL 均不能阻止 Skia 走该路径（Skia 直接符号引用解析到系统 ANGLE 实现）；后续有效方向为在 Mesa/drisw 让 EGLImage 纹理支持 `glTexSubImage2D`（走 `__DRIimage` map/unmap 写入 staging），或按进程隔离 systemui 的 Mesa 注入。
-- 因此 `redroid14` 保持原样（guest/SwiftShader + 数据卷未动），未切换为硬件 GPU；完整证据、补丁与复现脚本见 `_re/redroid/GPU_ACCEL.md`，截图见 `_re/redroid/gpu/hybrid_bgra_settings.png`、`oasis_3.1.11_splash_dialog_visible.png`。
+- **已在 `redroid14` 上线 hybrid+eglfix(s17)**：应用进程通过 Polygon（Mesa 24.0.8 Android no-DRM）+ Gallium D3D12 在宿主 RX 580 上渲染；SurfaceFlinger 仍使用 ANGLE SwiftShader 做软件合成。实测 Oasis 进程 `/proc/<pid>/maps` 含 `libgallium_dri.so`、`libd3d12core.so`、`amdxc64.so`、`libeglfix.so`，无 `libGLESv2_angle`。
+- **关键修复**：格式矩阵定位 Mesa 拒绝 `GL_BGRA8_EXT` 内部格式 → `MESA_EXTENSION_OVERRIDE=-GL_EXT_texture_format_BGRA8888`；`libeglfix.so` 将直接符号引用的 `glEGLImageTargetTexture2DOES` 等 4 个入口正确转发到 Mesa 的 EGLImage 实现（此前解析到系统 ANGLE），并在 app 进程跳过会误杀共享 EGLDisplay 的 `eglTerminate`，使 systemui/launcher/Oasis 稳定。
+- **Redroid 实测**：Oasis 3.0.0-compose 多次冷启动、切换设备/钱包/设置页、静置 60 秒均稳定；systemui/launcher/Oasis PID 不变；KeyButtonDrawable/FATAL/glTexSubImage2D/EGL 12289/EGL_NOT_INITIALIZED/FBO 36054 计数全为 0；Oasis 登录态与官方 App 数据完好；截图 `_re/redroid/gpu/redroid14_s20_device.png`、`redroid14_s20_wallet.png`。
+- **已知限制**：SF 仍为软件合成；若切换全 D3D12，错误计数也全为 0，但 `screencap` 全黑（RenderEngine 输出缺 GPU→AHB 写回，属后续问题）。app 进程跳过 `eglTerminate` 意味着 EGLDisplay 在进程生命周期内不销毁（退出即释放）。每次冷启动/zygote 重启后建议等 boot 完成 ≥20 秒再启动 Oasis（过早启动曾触发一次 HWUI BlobCache 时序 SIGFPE，稳定后 force-stop 重开即可）；一键回滚脚本：`/root/redroid/backups/redroid14_20261230_092225/rollback.sh`。
+- 完整攻关过程、补丁、复现脚本与证据见 `_re/redroid/GPU_ACCEL.md`（§1–§20）。
 
 ## 参考项目与许可
 
