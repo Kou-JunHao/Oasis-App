@@ -51,12 +51,12 @@ class OasisUpdateCheckerTest {
         )
         assertEquals(
             "https://api.github.com/repos/Kou-JunHao/Oasis-App/releases?per_page=30",
-            OasisUpdateChecker.apiUrlFor(official, OasisUpdateChannel.ALPHA),
+            OasisUpdateChecker.apiUrlFor(official, OasisUpdateChannel.PRE),
         )
         val mirror = OasisMirrorStore.presets[1]
         assertEquals(
             "https://gh-proxy.org/https://api.github.com/repos/Kou-JunHao/Oasis-App/releases?per_page=30",
-            OasisUpdateChecker.apiUrlFor(mirror, OasisUpdateChannel.ALPHA),
+            OasisUpdateChecker.apiUrlFor(mirror, OasisUpdateChannel.PRE),
         )
         val asset = "https://github.com/Kou-JunHao/Oasis-App/releases/download/v2.1.2/app-x86_64-release.apk"
         assertEquals(asset, OasisUpdateChecker.rewriteAssetUrlForMirror(asset, official))
@@ -144,8 +144,8 @@ class OasisUpdateCheckerTest {
             ]
             """.trimIndent(),
         )
-        val alpha = OasisUpdateChecker.selectRelease(releases, OasisUpdateChannel.ALPHA)
-        assertEquals("v3.0.0", alpha?.get("tag_name")?.asString)
+        val pre = OasisUpdateChecker.selectRelease(releases, OasisUpdateChannel.PRE)
+        assertEquals("v3.0.0", pre?.get("tag_name")?.asString)
         val stable = OasisUpdateChecker.selectRelease(releases, OasisUpdateChannel.STABLE)
         assertEquals("v2.1.2", stable?.get("tag_name")?.asString)
     }
@@ -162,7 +162,7 @@ class OasisUpdateCheckerTest {
         assertNull(OasisUpdateChecker.selectRelease(single, OasisUpdateChannel.STABLE))
         assertEquals(
             "v3.0.0",
-            OasisUpdateChecker.selectRelease(single, OasisUpdateChannel.ALPHA)?.get("tag_name")?.asString,
+            OasisUpdateChecker.selectRelease(single, OasisUpdateChannel.PRE)?.get("tag_name")?.asString,
         )
     }
 
@@ -170,10 +170,11 @@ class OasisUpdateCheckerTest {
     fun updateChannelStorageFallsBackToStable() {
         assertEquals(OasisUpdateChannel.STABLE, OasisUpdateChannel.fromStorage(null))
         assertEquals(OasisUpdateChannel.STABLE, OasisUpdateChannel.fromStorage("unknown"))
-        assertEquals(OasisUpdateChannel.ALPHA, OasisUpdateChannel.fromStorage("alpha"))
+        assertEquals(OasisUpdateChannel.PRE, OasisUpdateChannel.fromStorage("pre"))
+        assertEquals(OasisUpdateChannel.PRE, OasisUpdateChannel.fromStorage("alpha"))
         assertEquals(OasisUpdateChannel.STABLE, OasisUpdateChannel.fromStorage("stable"))
         assertEquals(
-            listOf("稳定版", "Alpha 测试版"),
+            listOf("稳定版", "Pre"),
             OasisUpdateChannel.entries.map { it.label },
         )
     }

@@ -21,11 +21,14 @@ data class OasisUpdateInfo(
 
 enum class OasisUpdateChannel(val storageValue: String, val label: String) {
     STABLE("stable", "稳定版"),
-    ALPHA("alpha", "Alpha 测试版");
+    PRE("pre", "Pre");
 
     companion object {
         fun fromStorage(value: String?): OasisUpdateChannel =
-            entries.firstOrNull { it.storageValue == value } ?: STABLE
+            when (value) {
+                "pre", "alpha" -> PRE
+                else -> STABLE
+            }
     }
 }
 
@@ -84,7 +87,7 @@ object OasisUpdateChecker {
     ): String {
         val suffix = when (channel) {
             OasisUpdateChannel.STABLE -> "releases/latest"
-            OasisUpdateChannel.ALPHA -> "releases?per_page=30"
+            OasisUpdateChannel.PRE -> "releases?per_page=30"
         }
         return "${mirror.apiBase.trimEnd('/')}/repos/$REPO_PATH/$suffix"
     }
@@ -134,7 +137,7 @@ object OasisUpdateChecker {
             if (release.get("draft").asBool()) return@firstOrNull false
             when (channel) {
                 OasisUpdateChannel.STABLE -> !release.get("prerelease").asBool()
-                OasisUpdateChannel.ALPHA -> true
+                OasisUpdateChannel.PRE -> true
             }
         }
     }
