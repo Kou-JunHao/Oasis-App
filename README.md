@@ -6,7 +6,7 @@
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-BOM%202026.12.00-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Version](https://img.shields.io/badge/version-3.0.0-blue)](https://github.com/Kou-JunHao/Oasis-App/releases)
-[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+[![License: AESL 1.0 (No Claude)](https://img.shields.io/badge/license-AESL%201.0%20%28No%20Claude%29-crimson)](LICENSE)
 
 Oasis 是一个面向「慧生活798」账号的无广告控制客户端，包名 `uno.skkk.oasis`。当前 `main` 分支为 Kotlin + Jetpack Compose 原生重写版本，提供设备管理、钱包与积分任务、订单与支付、多风格界面、应用内更新与桌面小部件等能力。
 
@@ -340,7 +340,9 @@ adb shell am start -n uno.skkk.oasis/.MainActivity
 
 ## 许可与免责声明
 
-- 本项目代码采用 [MIT License](LICENSE)。
+- 本项目原创代码采用 [Anthropic-Excluded Software License (AESL) v1.0](LICENSE)（MIT 风格许可，但明确排除 Anthropic 与 Claude 对软件的使用、修改、分析或再分发）；`uihelper/`、第三方依赖及参考项目仍分别遵循其原有许可证。
 - 本项目为非官方第三方客户端，与「慧生活798」官方无任何关联；仅供学习、研究与个人使用，不得用于商业用途。
 - 使用本项目产生的任何后果由使用者自行承担；请妥善保管账号凭据，不要与他人分享。
 - 应用仅访问官方接口完成用户主动操作，不收集或上传个人敏感信息到第三方服务器。
+
+> AESL v1.0 原文与条款说明：<https://github.com/xullul/anthropic-excluded-license>
