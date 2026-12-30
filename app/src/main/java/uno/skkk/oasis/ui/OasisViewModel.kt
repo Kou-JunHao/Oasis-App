@@ -126,7 +126,13 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
                     loading = false,
                     refreshing = false,
                     tokenPresent = tokenAlive,
-                    user = result.user ?: current.user ?: session.userOrNull(),
+                    user = result.user?.let { fresh ->
+                        if (fresh.useScore == null) {
+                            fresh.copy(useScore = current.user?.useScore ?: session.userOrNull()?.useScore ?: 0)
+                        } else {
+                            fresh
+                        }
+                    } ?: current.user ?: session.userOrNull(),
                     devices = result.devices?.let { mergeFetchedDevices(current, it) } ?: current.devices,
                     score = result.score ?: current.score,
                     orders = if (filterMatches) result.orders ?: current.orders else current.orders,
@@ -494,6 +500,106 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             delay(DEVICE_ACTION_MESSAGE_MS)
             _state.update { state ->
                 if (state.accountMessage == message) state.copy(accountMessage = null) else state
+            }
+        }
+    }
+
+    fun updateUseScore(enabled: Boolean) {
+        if (_state.value.accountBusy) return
+        _state.update { it.copy(accountBusy = true, accountMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.updateUseScore(enabled) }
+            }
+            if (result.isSuccess) {
+                val currentUser = _state.value.user ?: session.userOrNull() ?: OasisUser()
+                val updated = currentUser.copy(useScore = if (enabled) 1 else 0)
+                session.saveUseScore(enabled)
+                val message = if (enabled) "已开启积分抵扣" else "已关闭积分抵扣"
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        user = updated,
+                        accountMessage = message,
+                    )
+                }
+                scheduleClearAccountMessage(message)
+            } else {
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        accountMessage = "修改积分抵扣设置失败：${result.exceptionOrNull()?.message ?: "未知错误"}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun updatePayPassword(newPassword: String, oldPassword: String?) {
+        if (_state.value.accountBusy) return
+        if (newPassword.length != 6 || newPassword.any { !it.isDigit() }) {
+            _state.update { it.copy(accountMessage = "新交易密码需为 6 位数字") }
+            return
+        }
+        if (!oldPassword.isNullOrBlank() && (oldPassword.length != 6 || oldPassword.any { !it.isDigit() })) {
+            _state.update { it.copy(accountMessage = "原交易密码需为 6 位数字") }
+            return
+        }
+        _state.update { it.copy(accountBusy = true, accountMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.updatePayPassword(newPassword, oldPassword?.takeIf { it.isNotBlank() }) }
+            }
+            if (result.isSuccess) {
+                val currentUser = _state.value.user ?: session.userOrNull() ?: OasisUser()
+                val updated = currentUser.copy(payPwd = "Y")
+                session.saveProfile(updated)
+                val message = "交易密码已更新"
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        user = updated,
+                        accountMessage = message,
+                    )
+                }
+                scheduleClearAccountMessage(message)
+            } else {
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        accountMessage = "修改交易密码失败：${result.exceptionOrNull()?.message ?: "未知错误"}",
+                    )
+                }
+            }
+        }
+    }
+
+    fun resetPayPassword() {
+        if (_state.value.accountBusy) return
+        _state.update { it.copy(accountBusy = true, accountMessage = null) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { api.resetPayPassword() }
+            }
+            if (result.isSuccess) {
+                val currentUser = _state.value.user ?: session.userOrNull() ?: OasisUser()
+                session.saveProfile(currentUser.copy(payPwd = "Y"))
+                val message = "交易密码已重置，新密码将通过短信发送至绑定手机号"
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        user = currentUser.copy(payPwd = "Y"),
+                        accountMessage = message,
+                    )
+                }
+                scheduleClearAccountMessage(message)
+            } else {
+                _state.update {
+                    it.copy(
+                        accountBusy = false,
+                        accountMessage = "重置交易密码失败：${result.exceptionOrNull()?.message ?: "未知错误"}",
+                    )
+                }
             }
         }
     }

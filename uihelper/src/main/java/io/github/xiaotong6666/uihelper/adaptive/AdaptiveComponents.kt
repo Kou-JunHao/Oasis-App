@@ -117,10 +117,18 @@ fun AppTextField(
     label: String,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation =
+        androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
+        androidx.compose.foundation.text.KeyboardOptions.Default,
 ) {
     when (LocalUiMode.current) {
-        UiMode.Miuix -> AppTextFieldMiuix(value, onValueChange, label, modifier, singleLine)
-        UiMode.Material, UiMode.Fluent, UiMode.Glasmio -> AppTextFieldMaterial(value, onValueChange, label, modifier, singleLine)
+        UiMode.Miuix -> AppTextFieldMiuix(
+            value, onValueChange, label, modifier, singleLine, visualTransformation, keyboardOptions,
+        )
+        UiMode.Material, UiMode.Fluent, UiMode.Glasmio -> AppTextFieldMaterial(
+            value, onValueChange, label, modifier, singleLine, visualTransformation, keyboardOptions,
+        )
     }
 }
 

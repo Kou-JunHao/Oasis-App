@@ -37,6 +37,14 @@ private fun JsonObject?.int(key: String, def: Int = 0): Int {
     }
 }
 
+private fun JsonObject?.intOrNull(key: String): Int? {
+    val e = this?.get(key) ?: return null
+    if (e.isJsonNull || !e.isJsonPrimitive) return null
+    return runCatching { e.asInt }.getOrElse {
+        runCatching { e.asString.trim().toInt() }.getOrNull()
+    }
+}
+
 private fun JsonObject?.long(key: String, def: Long = 0L): Long {
     val e = this?.get(key) ?: return def
     if (e.isJsonNull || !e.isJsonPrimitive) return def
@@ -216,12 +224,37 @@ class OasisApi(
             name = data.str("name"),
             phone = data.str("pn"),
             avatar = data.str("img"),
+            useScore = data.intOrNull("useScore"),
+            payPwd = data.str("payPwd"),
         )
     }
 
     /** 官方「修改昵称」：POST /api/v1/acc/upt，body 为 ModifyUserInfoParm 的 name 字段。 */
-    fun updateNickname(name: String) {
-        val body = JsonObject().apply { addProperty("name", name) }
+    fun updateNickname(name: String) = updateUserInfo { addProperty("name", name) }
+
+    /** ModifyUserInfoParm.useScore：0 关闭、1 开启设备支付积分抵扣。 */
+    fun updateUseScore(enabled: Boolean) = updateUserInfo {
+        addProperty("useScore", if (enabled) 1 else 0)
+    }
+
+    /** ModifyUserInfoParm.newPayPwd / oriPayPwd：设置或修改交易密码。 */
+    fun updatePayPassword(newPassword: String, oldPassword: String? = null) = updateUserInfo {
+        addProperty("newPayPwd", newPassword)
+        if (!oldPassword.isNullOrBlank()) addProperty("oriPayPwd", oldPassword)
+    }
+
+    /** ModifyUserInfoParm.resetPayPwd：官方短信重置交易密码。 */
+    fun resetPayPassword() = updateUserInfo {
+        addProperty("resetPayPwd", true)
+    }
+
+    /** GET /api/v1/acc/clear-payPwd?payPwd=：关闭交易密码。 */
+    fun clearPayPassword(payPwd: String) {
+        get("api/v1/acc/clear-payPwd", mapOf("payPwd" to payPwd))
+    }
+
+    private fun updateUserInfo(configure: JsonObject.() -> Unit) {
+        val body = JsonObject().apply(configure)
         postJson("api/v1/acc/upt", auth = true, body = body)
     }
 

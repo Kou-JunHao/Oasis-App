@@ -92,6 +92,10 @@ fun AppTextFieldMiuix(
     label: String,
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation =
+        androidx.compose.ui.text.input.VisualTransformation.None,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions =
+        androidx.compose.foundation.text.KeyboardOptions.Default,
 ) {
     TextField(
         value = value,
@@ -105,6 +109,8 @@ fun AppTextFieldMiuix(
         ),
         textStyle = MiuixTheme.textStyles.main.copy(color = MiuixTheme.colorScheme.onSurface),
         singleLine = singleLine,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
     )
 }
 

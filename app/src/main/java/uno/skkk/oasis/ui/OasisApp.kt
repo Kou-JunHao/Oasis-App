@@ -399,6 +399,9 @@ fun OasisApp() {
                             onReloadSession = viewModel::reloadSession,
                             onLogout = viewModel::logout,
                             onUpdateNickname = viewModel::updateNickname,
+                            onUpdateUseScore = viewModel::updateUseScore,
+                            onUpdatePayPassword = viewModel::updatePayPassword,
+                            onResetPayPassword = viewModel::resetPayPassword,
                         )
                         return@Box
                     }

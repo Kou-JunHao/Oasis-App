@@ -20,7 +20,14 @@ class OasisSession(context: Context) {
         val phone = prefs.getString("user_phone", "").orEmpty()
         val name = prefs.getString("user_name", "").orEmpty().ifBlank { phone.ifBlank { "未命名用户" } }
         val avatar = prefs.getString("user_avatar", "").orEmpty()
-        return OasisUser(id = id, name = name, phone = phone, avatar = avatar)
+        val useScore = prefs.getInt("user_use_score", 0)
+        return OasisUser(
+            id = id,
+            name = name,
+            phone = phone,
+            avatar = avatar,
+            useScore = useScore,
+        )
     }
 
     fun saveLogin(token: String, uid: String, phone: String) {
@@ -29,17 +36,24 @@ class OasisSession(context: Context) {
             .putString("user_id", uid)
             .putString("user_phone", phone)
             .putString("user_name", phone)
+            .putInt("user_use_score", 0)
             .apply()
     }
 
     fun saveProfile(user: OasisUser) {
         if (token == null) return
-        prefs.edit()
+        val editor = prefs.edit()
             .putString("user_id", user.id.ifBlank { prefs.getString("user_id", "").orEmpty() })
             .putString("user_name", user.name)
             .putString("user_phone", user.phone.ifBlank { prefs.getString("user_phone", "").orEmpty() })
             .putString("user_avatar", user.avatar)
-            .apply()
+        user.useScore?.let { editor.putInt("user_use_score", it) }
+        editor.apply()
+    }
+
+    fun saveUseScore(enabled: Boolean) {
+        if (token == null) return
+        prefs.edit().putInt("user_use_score", if (enabled) 1 else 0).apply()
     }
 
     fun clear() {
@@ -50,6 +64,7 @@ class OasisSession(context: Context) {
             .remove("user_name")
             .remove("user_phone")
             .remove("user_avatar")
+            .remove("user_use_score")
             .apply()
     }
 }

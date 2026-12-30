@@ -5,6 +5,8 @@ data class OasisUser(
     val name: String = "",
     val phone: String = "",
     val avatar: String = "",
+    val useScore: Int? = null,
+    val payPwd: String = "",
 )
 
 data class OasisPayChannel(

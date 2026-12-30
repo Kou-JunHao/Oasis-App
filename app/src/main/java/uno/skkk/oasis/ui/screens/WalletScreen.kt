@@ -91,18 +91,7 @@ fun WalletScreen(
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(adaptivePrimaryColor(), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                AdaptiveText(
-                    text = user?.name?.trim()?.take(1)?.ifBlank { "O" } ?: "O",
-                    style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
-                    color = Color.White,
-                )
-            }
+            OasisAvatar(user = user, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 AdaptiveText(
