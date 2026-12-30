@@ -10,8 +10,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val demoMode = intent?.getBooleanExtra("oasis_demo", false) == true
+        val demoStyle = intent?.getStringExtra("oasis_demo_style")
         setContent {
-            OasisApp()
+            OasisApp(demoMode = demoMode, demoStyle = demoStyle)
         }
     }
 }

@@ -99,7 +99,10 @@ import uno.skkk.oasis.ui.theme.OasisThemeTokens
 import uno.skkk.oasis.widget.WidgetIntegration
 
 @Composable
-fun OasisApp() {
+fun OasisApp(
+    demoMode: Boolean = false,
+    demoStyle: String? = null,
+) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val application = context.applicationContext as Application
@@ -107,7 +110,7 @@ fun OasisApp() {
     val uriHandler = LocalUriHandler.current
     val appearanceStore = remember(application) { OasisAppearanceStore(application) }
     val appearance by appearanceStore.state.collectAsStateWithLifecycle()
-    val viewModel: OasisViewModel = viewModel(factory = OasisViewModel.Factory(application))
+    val viewModel: OasisViewModel = viewModel(factory = OasisViewModel.Factory(application, demoMode))
     val state by viewModel.state.collectAsStateWithLifecycle()
     val loginState by viewModel.loginState.collectAsStateWithLifecycle()
     var detailDevice by remember { mutableStateOf<OasisDevice?>(null) }
@@ -131,7 +134,9 @@ fun OasisApp() {
     var legalWebPage by remember { mutableStateOf<OasisLegalPage?>(null) }
     var showLoginUpdateSettings by remember { mutableStateOf(false) }
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-    var disclaimerAccepted by remember { mutableStateOf(prefs.getBoolean("disclaimer_accepted", false)) }
+    var disclaimerAccepted by remember {
+        mutableStateOf(demoMode || prefs.getBoolean("disclaimer_accepted", false))
+    }
     LaunchedEffect(state.tokenPresent) {
         if (!state.tokenPresent) {
             detailDevice = null
@@ -165,16 +170,16 @@ fun OasisApp() {
         if (showScoreRecords && state.tokenPresent) viewModel.loadScoreRecords()
     }
     LaunchedEffect(state.devices, state.deviceNotes) {
-        if (state.devices.isNotEmpty()) {
+        if (!demoMode && state.devices.isNotEmpty()) {
             WidgetIntegration.syncDefaultDevice(application, state.devices, state.deviceNotes)
         }
     }
     LaunchedEffect(state.tokenPresent) {
-        WidgetIntegration.refreshWidgets(application)
+        if (!demoMode) WidgetIntegration.refreshWidgets(application)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, state.tokenPresent) {
-        if (!state.tokenPresent) return@LaunchedEffect
+        if (demoMode || !state.tokenPresent) return@LaunchedEffect
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 delay(15_000)
@@ -188,7 +193,17 @@ fun OasisApp() {
         2 -> true
         else -> isSystemInDarkTheme()
     }
-    val visualStyle = if (appearance.miuixStyle == OasisMiuixStyle.Os3) {
+    val demoUiMode = remember(demoStyle) {
+        when (demoStyle?.lowercase()) {
+            "material" -> UiMode.Material
+            "miuix" -> UiMode.Miuix
+            "fluent" -> UiMode.Fluent
+            "glasmio" -> UiMode.Glasmio
+            else -> null
+        }
+    }
+    val effectiveStyle = demoUiMode ?: appearance.style
+    val visualStyle = if (demoUiMode != UiMode.Miuix && appearance.miuixStyle == OasisMiuixStyle.Os3) {
         MiuixVisualStyle.Os3
     } else {
         MiuixVisualStyle.Os4
@@ -203,7 +218,7 @@ fun OasisApp() {
     ) {
         OasisTheme(
             darkTheme = darkTheme,
-            uiMode = appearance.style,
+            uiMode = effectiveStyle,
             dynamicColor = appearance.dynamicColor,
             seedColor = androidx.compose.ui.graphics.Color(appearance.seedColor),
             paletteStyle = appearance.paletteStyle,
@@ -630,7 +645,7 @@ fun OasisApp() {
                     items = items,
                     selectedIndex = selectedIndex,
                     onSelectedIndexChange = { selectedIndex = it },
-                    topBarMode = if (appearance.style == UiMode.Material) {
+        topBarMode = if (effectiveStyle == UiMode.Material) {
                         NavigationShellTopBarMode.Scrollable
                     } else {
                         NavigationShellTopBarMode.Collapsed

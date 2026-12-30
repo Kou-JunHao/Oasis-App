@@ -8,6 +8,20 @@ Oasis 是一个界面清爽、没有广告的第三方校园用水客户端。�
 
 > 本项目为非官方客户端，与「慧生活798」官方无任何关联，仅供学习与研究使用。
 
+## 界面截图
+
+四套界面风格的主页：
+
+| Material | MIUIX | Fluent | Glasmio |
+|---|---|---|---|
+| <img src="docs/screenshots/home-material.webp" width="220" alt="Material 风格主页" /> | <img src="docs/screenshots/home-miuix.webp" width="220" alt="MIUIX 风格主页" /> | <img src="docs/screenshots/home-fluent.webp" width="220" alt="Fluent 风格主页" /> | <img src="docs/screenshots/home-glasmio.webp" width="220" alt="Glasmio 风格主页" /> |
+
+钱包页：
+
+<img src="docs/screenshots/wallet-miuix.webp" width="300" alt="MIUIX 风格钱包页" />
+
+> 截图使用虚构的演示数据，不代表真实账号信息。
+
 ## 它能做什么
 
 ### 设备管理

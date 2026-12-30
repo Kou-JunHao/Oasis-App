@@ -25,6 +25,7 @@ import uno.skkk.oasis.data.OasisDeviceAction
 import uno.skkk.oasis.data.OasisDeviceControlPolicy
 import uno.skkk.oasis.data.OasisDeviceGroup
 import uno.skkk.oasis.data.OasisDeviceStore
+import uno.skkk.oasis.data.OasisDemoData
 import uno.skkk.oasis.data.OasisLoginState
 import uno.skkk.oasis.data.OasisOrder
 import uno.skkk.oasis.data.OasisScore
@@ -49,30 +50,40 @@ private const val DEVICE_ACTION_CONFIRM_ATTEMPTS = 6
 private const val DEVICE_ACTION_CONFIRM_DELAY_MS = 700L
 private const val DEVICE_ACTION_MESSAGE_MS = 3000L
 
-class OasisViewModel(application: Application) : AndroidViewModel(application) {
+class OasisViewModel(
+    application: Application,
+    private val demoMode: Boolean = false,
+) : AndroidViewModel(application) {
     private val session = OasisSession(application.applicationContext)
     private val prefs = application.getSharedPreferences("oasis_prefs", Context.MODE_PRIVATE)
     private val deviceStore = OasisDeviceStore(application.applicationContext)
-    private val initialDeviceLocal = deviceStore.load()
+    private val initialDeviceLocal by lazy { deviceStore.load() }
     private val api = OasisApi { session.token }
     private val sessionExpiryHandled = AtomicBoolean(false)
     private val authExpiredHandler: () -> Unit = { handleAuthExpired() }
-    private val startupUpdateNotice: String? =
+    private val startupUpdateNotice: String? = if (demoMode) {
+        null
+    } else {
         OasisUpdateInstaller.consumeStartupResult(application.applicationContext, BuildConfig.VERSION_NAME)
+    }
 
     private val _state = MutableStateFlow(
-        OasisUiState(
-            tokenPresent = session.token != null,
-            user = session.userOrNull(),
-            autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
-            deviceGroups = initialDeviceLocal.groups,
-            deviceGroupMap = initialDeviceLocal.groupMap,
-            deviceNotes = initialDeviceLocal.notes,
-            pinnedDeviceIds = initialDeviceLocal.pinnedIds,
-            walletOrder = prefs.getString("wallet_order", "").orEmpty()
-                .split('\u001F').filter { it.isNotBlank() },
-            toastMessage = startupUpdateNotice,
-        ),
+        if (demoMode) {
+            OasisDemoData.uiState()
+        } else {
+            OasisUiState(
+                tokenPresent = session.token != null,
+                user = session.userOrNull(),
+                autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+                deviceGroups = initialDeviceLocal.groups,
+                deviceGroupMap = initialDeviceLocal.groupMap,
+                deviceNotes = initialDeviceLocal.notes,
+                pinnedDeviceIds = initialDeviceLocal.pinnedIds,
+                walletOrder = prefs.getString("wallet_order", "").orEmpty()
+                    .split('\u001F').filter { it.isNotBlank() },
+                toastMessage = startupUpdateNotice,
+            )
+        },
     )
     val state: StateFlow<OasisUiState> = _state.asStateFlow()
 
@@ -83,13 +94,16 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     private var lastScoreSubmitAt = 0L
 
     init {
-        OasisAuthBus.onExpired = authExpiredHandler
-        registerInstallResultReceiver()
-        if (session.token != null) refresh() else refreshCaptcha()
-        if (_state.value.autoCheckUpdate) checkUpdate(manual = false)
+        if (!demoMode) {
+            OasisAuthBus.onExpired = authExpiredHandler
+            registerInstallResultReceiver()
+            if (session.token != null) refresh() else refreshCaptcha()
+            if (_state.value.autoCheckUpdate) checkUpdate(manual = false)
+        }
     }
 
     fun reloadSession() {
+        if (demoMode) return
         val present = session.token != null
         if (present) sessionExpiryHandled.set(false)
         _state.update {
@@ -104,6 +118,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refresh(silent: Boolean = false) {
+        if (demoMode) return
         if (session.token == null) {
             _state.update { it.copy(tokenPresent = false, loading = false, refreshing = false) }
             return
@@ -160,6 +175,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun pollDevices() {
+        if (demoMode) return
         if (session.token == null || loading || pollingDevices || _state.value.busyDeviceId != null) return
         pollingDevices = true
         viewModelScope.launch {
@@ -1261,10 +1277,13 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         }
     }
 
-    class Factory(private val application: Application) : ViewModelProvider.Factory {
+    class Factory(
+        private val application: Application,
+        private val demoMode: Boolean = false,
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return OasisViewModel(application) as T
+            return OasisViewModel(application, demoMode) as T
         }
     }
 }
