@@ -39,6 +39,6 @@ class OasisUpdateInstallerTest {
         assertTrue(OasisUpdateInstaller.isPendingVersionInstalled("3.1.0", "3.1.0"))
         assertTrue(OasisUpdateInstaller.isPendingVersionInstalled("3.0.9", "3.1.0"))
         assertFalse(OasisUpdateInstaller.isPendingVersionInstalled("3.1.1", "3.1.0"))
-        assertFalse(OasisUpdateInstaller.isPendingVersionInstalled("v3.1.0", "3.0.0-compose"))
+        assertFalse(OasisUpdateInstaller.isPendingVersionInstalled("v3.1.0", "3.0.0"))
     }
 }

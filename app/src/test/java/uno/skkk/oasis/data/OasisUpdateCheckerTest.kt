@@ -9,9 +9,9 @@ class OasisUpdateCheckerTest {
     @Test
     fun comparesSemanticVersionsNumerically() {
         assertTrue(OasisUpdateChecker.isNewerVersion("v2.1.10", "2.1.2"))
-        assertFalse(OasisUpdateChecker.isNewerVersion("v2.1.2", "3.0.0-compose"))
-        assertFalse(OasisUpdateChecker.isNewerVersion("v3.0.0", "3.0.0-compose"))
-        assertTrue(OasisUpdateChecker.isNewerVersion("v3.1.0", "3.0.0-compose"))
+        assertFalse(OasisUpdateChecker.isNewerVersion("v2.1.2", "3.0.0"))
+        assertFalse(OasisUpdateChecker.isNewerVersion("v3.0.0", "3.0.0"))
+        assertTrue(OasisUpdateChecker.isNewerVersion("v3.1.0", "3.0.0"))
         assertFalse(OasisUpdateChecker.isNewerVersion("v3.0.0", "3.0.0"))
     }
 

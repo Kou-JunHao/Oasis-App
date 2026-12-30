@@ -1,4 +1,14 @@
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+val buildInstant = Instant.now()
+val buildTimestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+    .withZone(ZoneId.systemDefault())
+    .format(buildInstant)
+val buildTimeText = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    .withZone(ZoneId.systemDefault())
+    .format(buildInstant)
 
 plugins {
     id("com.android.application")
@@ -17,8 +27,10 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 300
-        versionName = "3.0.0-compose"
-        buildConfigField("String", "BUILD_TIME_UTC", "\"${Instant.now()}\"")
+        versionName = "3.0.0"
+        buildConfigField("String", "BUILD_TIME_UTC", "\"$buildInstant\"")
+        buildConfigField("String", "BUILD_TIMESTAMP", "\"$buildTimestamp\"")
+        buildConfigField("String", "BUILD_TIME_TEXT", "\"$buildTimeText\"")
     }
 
     compileOptions {
