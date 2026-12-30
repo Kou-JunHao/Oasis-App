@@ -129,22 +129,6 @@ val OasisContributors: List<OasisContributor> = listOf(
         summary = "项目初始化与文档。",
         roles = listOf("初始化", "文档"),
     ),
-    OasisContributor(
-        login = "XiaoTong6666",
-        name = "XiaoTong6666",
-        avatarUrl = "https://github.com/XiaoTong6666.png?size=240",
-        profileUrl = "https://github.com/XiaoTong6666",
-        summary = "UIHelper 多风格组件作者。",
-        roles = listOf("UIHelper"),
-    ),
-    OasisContributor(
-        login = "eltavine",
-        name = "eltavine",
-        avatarUrl = "https://github.com/eltavine.png?size=240",
-        profileUrl = "https://github.com/eltavine",
-        summary = "DuckDetector 主题与组件参考。",
-        roles = listOf("DuckDetector"),
-    ),
 )
 
 internal data class ContributorWallGeometry(
