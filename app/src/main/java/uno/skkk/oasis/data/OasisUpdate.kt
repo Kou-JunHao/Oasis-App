@@ -19,6 +19,16 @@ data class OasisUpdateInfo(
     val publishedAt: String = "",
 )
 
+enum class OasisUpdateChannel(val storageValue: String, val label: String) {
+    STABLE("stable", "稳定版"),
+    ALPHA("alpha", "Alpha 测试版");
+
+    companion object {
+        fun fromStorage(value: String?): OasisUpdateChannel =
+            entries.firstOrNull { it.storageValue == value } ?: STABLE
+    }
+}
+
 object OasisUpdateChecker {
     const val REPO_PATH = "Kou-JunHao/Oasis-App"
     const val API_URL = "https://api.github.com/repos/$REPO_PATH/releases/latest"
@@ -68,8 +78,16 @@ object OasisUpdateChecker {
         return apks.first().second
     }
 
-    fun apiUrlFor(mirror: OasisGitHubMirror): String =
-        "${mirror.apiBase.trimEnd('/')}/repos/$REPO_PATH/releases/latest"
+    fun apiUrlFor(
+        mirror: OasisGitHubMirror,
+        channel: OasisUpdateChannel = OasisUpdateChannel.STABLE,
+    ): String {
+        val suffix = when (channel) {
+            OasisUpdateChannel.STABLE -> "releases/latest"
+            OasisUpdateChannel.ALPHA -> "releases?per_page=30"
+        }
+        return "${mirror.apiBase.trimEnd('/')}/repos/$REPO_PATH/$suffix"
+    }
 
     /** 非官方镜像下载 APK 时把 github.com 资产地址改写为镜像的 rawBase。 */
     fun rewriteAssetUrlForMirror(url: String, mirror: OasisGitHubMirror): String {
@@ -84,12 +102,40 @@ object OasisUpdateChecker {
         }
     }
 
-    fun releasePageUrlForMirror(mirror: OasisGitHubMirror, fallbackHtmlUrl: String): String {
+    fun releasePageUrlForMirror(
+        mirror: OasisGitHubMirror,
+        fallbackHtmlUrl: String,
+        tagName: String = "",
+    ): String {
         val rawBase = mirror.rawBase.trimEnd('/')
         return if (rawBase == OasisGitHubMirror.OFFICIAL_RAW) {
             fallbackHtmlUrl.trim().ifBlank { RELEASES_URL }
+        } else if (tagName.isNotBlank()) {
+            "$rawBase/$REPO_PATH/releases/tag/$tagName"
         } else {
             "$rawBase/$REPO_PATH/releases/latest"
+        }
+    }
+
+    private fun JsonElement?.asBool(): Boolean =
+        this?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asBoolean }.getOrNull() } ?: false
+
+    /** 从单个 release 或 release 列表里选出当前通道可用的最新版本。 */
+    fun selectRelease(
+        root: JsonElement,
+        channel: OasisUpdateChannel,
+    ): JsonObject? {
+        val candidates = if (root.isJsonArray) {
+            root.asJsonArray.mapNotNull { it.asObj() }
+        } else {
+            listOfNotNull(root.asObj())
+        }
+        return candidates.firstOrNull { release ->
+            if (release.get("draft").asBool()) return@firstOrNull false
+            when (channel) {
+                OasisUpdateChannel.STABLE -> !release.get("prerelease").asBool()
+                OasisUpdateChannel.ALPHA -> true
+            }
         }
     }
 
@@ -98,6 +144,7 @@ object OasisUpdateChecker {
         abis: List<String> = Build.SUPPORTED_ABIS.toList(),
         selectedMirror: OasisGitHubMirror = OasisMirrorStore.presets.first(),
         allMirrors: List<OasisGitHubMirror> = OasisMirrorStore.presets,
+        channel: OasisUpdateChannel = OasisUpdateChannel.STABLE,
     ): OasisUpdateInfo? {
         val candidates = (listOf(selectedMirror) + allMirrors + OasisMirrorStore.presets)
             .filter { it.apiBase.isNotBlank() }
@@ -105,7 +152,7 @@ object OasisUpdateChecker {
         var lastError: Throwable? = null
         for (mirror in candidates) {
             try {
-                return checkWithMirror(currentVersion, abis, mirror)
+                return checkWithMirror(currentVersion, abis, mirror, channel)
             } catch (error: Throwable) {
                 lastError = error
             }
@@ -117,9 +164,10 @@ object OasisUpdateChecker {
         currentVersion: String,
         abis: List<String>,
         mirror: OasisGitHubMirror,
+        channel: OasisUpdateChannel,
     ): OasisUpdateInfo? {
         val request = Request.Builder()
-            .url(apiUrlFor(mirror))
+            .url(apiUrlFor(mirror, channel))
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "Oasis-Android")
             .get()
@@ -127,11 +175,12 @@ object OasisUpdateChecker {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw OasisApiException("${mirror.name} HTTP ${response.code}")
             val text = response.body?.string().orEmpty()
-            val root = try {
-                JsonParser.parseString(text).asJsonObject
+            val parsed = try {
+                JsonParser.parseString(text)
             } catch (_: Throwable) {
                 throw OasisApiException("更新信息格式异常")
             }
+            val root = selectRelease(parsed, channel) ?: return null
             val tag = root.get("tag_name").asStr().trim()
             if (tag.isBlank()) throw OasisApiException("发布信息缺少版本号")
             if (!isNewerVersion(tag, currentVersion)) return null
@@ -149,6 +198,7 @@ object OasisUpdateChecker {
             val htmlUrl = releasePageUrlForMirror(
                 mirror = mirror,
                 fallbackHtmlUrl = root.get("html_url").asStr().trim(),
+                tagName = tag,
             )
             return OasisUpdateInfo(
                 tagName = tag,

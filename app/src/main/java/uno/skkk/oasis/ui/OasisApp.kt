@@ -270,10 +270,12 @@ fun OasisApp(
                         }
                         UpdateSettingsScreen(
                             autoCheckUpdate = state.autoCheckUpdate,
+                            updateChannel = state.updateChannel,
                             updateChecking = state.updateChecking,
                             mirrorName = OasisMirrorStore.selectedMirror(application).name,
                             onBack = { showLoginUpdateSettings = false },
                             onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
+                            onUpdateChannelChange = viewModel::setUpdateChannel,
                             onOpenMirrors = { showMirrors = true },
                             onCheckUpdate = { viewModel.checkUpdate(manual = true) },
                         )
@@ -453,10 +455,12 @@ fun OasisApp(
                     "update" -> {
                         UpdateSettingsScreen(
                             autoCheckUpdate = state.autoCheckUpdate,
+                            updateChannel = state.updateChannel,
                             updateChecking = state.updateChecking,
                             mirrorName = OasisMirrorStore.selectedMirror(application).name,
                             onBack = { settingsPage = null },
                             onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
+                            onUpdateChannelChange = viewModel::setUpdateChannel,
                             onOpenMirrors = { showMirrors = true },
                             onCheckUpdate = { viewModel.checkUpdate(manual = true) },
                         )

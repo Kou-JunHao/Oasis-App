@@ -1,8 +1,18 @@
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Properties
 
 val buildInstant = Instant.now()
+val releaseSigningProperties = Properties().apply {
+    val path = providers.environmentVariable("OASIS_KEY_PROPERTIES").orNull
+    if (!path.isNullOrBlank()) {
+        file(path).inputStream().use { load(it) }
+    }
+}
+val hasReleaseSigning = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !releaseSigningProperties.getProperty(it).isNullOrBlank() } &&
+    file(releaseSigningProperties.getProperty("storeFile")).isFile
 val buildTimestamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
     .withZone(ZoneId.systemDefault())
     .format(buildInstant)
@@ -62,10 +72,25 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseSigningProperties.getProperty("storeFile"))
+                storePassword = releaseSigningProperties.getProperty("storePassword")
+                keyAlias = releaseSigningProperties.getProperty("keyAlias")
+                keyPassword = releaseSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
         }
     }
 }

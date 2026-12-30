@@ -32,6 +32,8 @@ Desktop.ini
 *.dex
 *.jks
 *.keystore
+*.p12
+*.pfx
 **/key.properties
 build/
 .gradle/

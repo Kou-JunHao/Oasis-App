@@ -33,6 +33,7 @@ import uno.skkk.oasis.data.OasisSession
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisUser
 import uno.skkk.oasis.data.OasisUpdateChecker
+import uno.skkk.oasis.data.OasisUpdateChannel
 import uno.skkk.oasis.data.OasisUpdateInstaller
 import uno.skkk.oasis.data.OasisMirrorStore
 import uno.skkk.oasis.data.OasisOrderPolicy
@@ -75,6 +76,7 @@ class OasisViewModel(
                 tokenPresent = session.token != null,
                 user = session.userOrNull(),
                 autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+                updateChannel = OasisUpdateChannel.fromStorage(prefs.getString("update_channel", null)),
                 deviceGroups = initialDeviceLocal.groups,
                 deviceGroupMap = initialDeviceLocal.groupMap,
                 deviceNotes = initialDeviceLocal.notes,
@@ -929,6 +931,19 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         _state.update { it.copy(autoCheckUpdate = enabled) }
     }
 
+    fun setUpdateChannel(channel: OasisUpdateChannel) {
+        if (_state.value.updateDownloading) return
+        prefs.edit().putString("update_channel", channel.storageValue).apply()
+        _state.update {
+            it.copy(
+                updateChannel = channel,
+                updateInfo = null,
+                updateMessage = null,
+                updateDownloadError = null,
+            )
+        }
+    }
+
     fun showToast(message: String) {
         _state.update { it.copy(toastMessage = message) }
     }
@@ -971,6 +986,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         _state.update { it.copy(updateChecking = true, updateMessage = null, updateDownloadError = null) }
         viewModelScope.launch {
             val appContext = getApplication<Application>()
+            val channel = _state.value.updateChannel
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val mirrors = OasisMirrorStore.allMirrors(appContext)
@@ -978,11 +994,15 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
                     OasisUpdateChecker.check(
                         selectedMirror = selectedMirror,
                         allMirrors = mirrors,
+                        channel = channel,
                     )
                 }
             }
             val info = result.getOrNull()
             _state.update {
+                if (it.updateChannel != channel) {
+                    return@update it.copy(updateChecking = false)
+                }
                 it.copy(
                     updateChecking = false,
                     updateInfo = when {
@@ -1135,6 +1155,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             _state.value = OasisUiState(
                 tokenPresent = false,
                 autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+                updateChannel = OasisUpdateChannel.fromStorage(prefs.getString("update_channel", null)),
                 deviceGroups = local.groups,
                 deviceGroupMap = local.groupMap,
                 deviceNotes = local.notes,
@@ -1166,6 +1187,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         _state.value = OasisUiState(
             tokenPresent = false,
             autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+            updateChannel = OasisUpdateChannel.fromStorage(prefs.getString("update_channel", null)),
             deviceGroups = local.groups,
             deviceGroupMap = local.groupMap,
             deviceNotes = local.notes,

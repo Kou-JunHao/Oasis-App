@@ -98,7 +98,7 @@ fun SettingsScreen(
                 item(key = "update") {
                     NativeSettingsNavigationItem(
                         title = "更新与镜像",
-                        description = "自动检查：${if (state.autoCheckUpdate) "开" else "关"} · 镜像：$mirrorName",
+                        description = "自动检查：${if (state.autoCheckUpdate) "开" else "关"} · ${state.updateChannel.label} · 镜像：$mirrorName",
                         icon = Icons.Rounded.Update,
                         onClick = onOpenUpdate,
                     )

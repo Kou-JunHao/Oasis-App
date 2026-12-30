@@ -364,6 +364,7 @@ data class OasisUiState(
     val recordsLoading: Boolean = false,
     val recordsError: String? = null,
     val autoCheckUpdate: Boolean = true,
+    val updateChannel: OasisUpdateChannel = OasisUpdateChannel.STABLE,
     val updateChecking: Boolean = false,
     val updateInfo: OasisUpdateInfo? = null,
     val updateMessage: String? = null,
