@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -419,17 +420,16 @@ private fun DeviceRow(
     val online = device.online
     val palette = OasisThemeTokens.palette
     val statusText = when {
-        running == true && online == true -> "运行中"
-        running == true -> "运行中 · 离线"
-        running == false && online == true -> "在线 · 已停止"
-        running == false -> "离线 · 已停止"
+        running == true && online == false -> "运行中 · 离线"
+        running == true -> "运行中"
         online == true -> "在线"
-        online == false -> "离线"
+        online == false || running == false -> "离线"
         else -> "状态未知"
     }
     val statusColor = when {
+        running == true && online == false -> palette.caution
         running == true -> palette.positive
-        online == true -> adaptiveOnSurfaceColor()
+        online == true -> palette.positive
         else -> palette.neutral
     }
     val knownStatus = running != null && online != null
@@ -444,25 +444,51 @@ private fun DeviceRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClickLabel = "查看设备详情", onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(palette.groupedInset),
-            contentAlignment = Alignment.Center,
-        ) {
-            AdaptiveIcon(
-                imageVector = Icons.Rounded.WaterDrop,
-                contentDescription = null,
-                modifier = Modifier.size(21.dp),
-                tint = if (online == true || running == true) palette.positive else palette.neutral,
+        Box(modifier = Modifier.size(42.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .align(Alignment.Center)
+                    .clip(CircleShape)
+                    .background(
+                        if (running == true && online == false) {
+                            palette.caution.copy(alpha = 0.16f)
+                        } else if (running == true) {
+                            palette.positive.copy(alpha = 0.18f)
+                        } else if (online == true) {
+                            palette.positive.copy(alpha = 0.09f)
+                        } else {
+                            palette.groupedInset
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                AdaptiveIcon(
+                    imageVector = Icons.Rounded.WaterDrop,
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp),
+                    tint = if (online == true || running == true) palette.positive else palette.neutral,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(12.dp)
+                    .clip(CircleShape)
+                    .background(palette.groupedSurface)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(statusColor),
             )
         }
         Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -471,30 +497,46 @@ private fun DeviceRow(
                     AdaptiveIcon(
                         imageVector = Icons.Rounded.PushPin,
                         contentDescription = "已置顶",
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(13.dp),
                         tint = adaptivePrimaryColor(),
                     )
                 }
                 AdaptiveText(
                     text = note.ifBlank { device.name.ifBlank { "未命名设备" } },
+                    modifier = Modifier.weight(1f),
                     style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
                     color = adaptiveOnSurfaceColor(),
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (meta.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(statusColor),
+                )
                 AdaptiveText(
-                    text = meta,
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    text = statusText,
+                    style = adaptiveFootnoteStyle(MaterialTheme.typography.labelMedium),
+                    color = statusColor,
+                    maxLines = 1,
                 )
+                if (meta.isNotBlank()) {
+                    AdaptiveText(
+                        text = "· $meta",
+                        modifier = Modifier.weight(1f),
+                        style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+                        color = adaptiveSecondaryTextColor(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.height(6.dp))
-            StatusChip(label = statusText, color = statusColor)
         }
         Spacer(Modifier.width(8.dp))
         Row(
@@ -504,7 +546,13 @@ private fun DeviceRow(
             AdaptiveButton(
                 onClick = { if (running == true) onStop() else onStart() },
                 enabled = knownStatus && !busyAny,
-                prominent = running != true,
+                prominent = running == true,
+                fluentSubtle = false,
+                materialColors = if (running == true) {
+                    ButtonDefaults.buttonColors()
+                } else {
+                    ButtonDefaults.filledTonalButtonColors()
+                },
                 materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 AdaptiveText(
@@ -516,11 +564,12 @@ private fun DeviceRow(
                     },
                     style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
                     color = LocalContentColor.current,
+                    maxLines = 1,
                 )
             }
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(onClickLabel = "设备操作", onClick = onMore),
                 contentAlignment = Alignment.Center,
@@ -528,7 +577,7 @@ private fun DeviceRow(
                 AdaptiveIcon(
                     imageVector = Icons.Rounded.MoreVert,
                     contentDescription = "设备操作",
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = adaptiveSecondaryTextColor(),
                 )
             }
