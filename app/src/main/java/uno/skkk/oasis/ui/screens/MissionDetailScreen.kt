@@ -122,25 +122,7 @@ fun MissionDetailScreen(
             InfoBanner(message = message, onClick = { onClearScoreMessage?.invoke() })
         }
 
-        SectionHeading("官方完成方式")
-        OasisPanel(
-            modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
-        ) {
-            AdaptiveText(
-                text = availability.officialMethod,
-                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleMedium),
-                color = adaptiveOnSurfaceColor(),
-            )
-            Spacer(Modifier.height(6.dp))
-            AdaptiveText(
-                text = OasisMissionPolicy.officialDetail(mission),
-                style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                color = adaptiveSecondaryTextColor(),
-            )
-        }
-
-        SectionHeading("当前状态")
+        SectionHeading("任务状态")
         OasisPanel(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
@@ -149,29 +131,27 @@ fun MissionDetailScreen(
                 StatusChip(label = availability.action.label, color = statusColor)
                 Spacer(Modifier.width(8.dp))
                 AdaptiveText(
-                    text = "服务端进度 $progress/$total",
+                    text = "进度 $progress/$total",
                     style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                     color = adaptiveSecondaryTextColor(),
                 )
             }
             Spacer(Modifier.height(10.dp))
             AdaptiveText(
-                text = availability.reason,
+                text = when (availability.action) {
+                    OasisMissionAction.DirectClaim -> "无需观看广告 · 30 秒冷却"
+                    OasisMissionAction.OpenWeb -> "打开页面完成任务"
+                    OasisMissionAction.QuotaReached -> "今日次数已用完，明天再来"
+                    OasisMissionAction.UnavailableSsv -> "当前版本暂不支持"
+                    OasisMissionAction.OfficialAppOnly -> "请前往官方 App 完成"
+                },
                 style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                 color = adaptiveOnSurfaceColor(),
             )
-            if (!availability.supported) {
-                Spacer(Modifier.height(8.dp))
-                AdaptiveText(
-                    text = "为避免破坏官方任务校验，当前版本不提供直接提交入口。",
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                )
-            }
             if (availability.action == OasisMissionAction.DirectClaim && onDirectClaim != null) {
                 Spacer(Modifier.height(12.dp))
                 AdaptiveButton(
-                    onClick = { onDirectClaim?.invoke() },
+                    onClick = { onDirectClaim.invoke() },
                     enabled = !claiming,
                     prominent = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -182,12 +162,6 @@ fun MissionDetailScreen(
                         color = LocalContentColor.current,
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                AdaptiveText(
-                    text = "点击即提交，无需观看广告；与签到共享 30 秒提交冷却。",
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                )
             }
             if (availability.action == OasisMissionAction.OpenWeb && onOpenWebTask != null) {
                 Spacer(Modifier.height(12.dp))
@@ -202,16 +176,6 @@ fun MissionDetailScreen(
                         color = LocalContentColor.current,
                     )
                 }
-            }
-            if (mission.url.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                AdaptiveText(
-                    text = "官方任务地址：${mission.url}",
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }

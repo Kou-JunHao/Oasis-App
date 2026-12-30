@@ -80,27 +80,17 @@ fun AccountSettingsScreen(
             OasisActionRow(
                 icon = Icons.Rounded.Edit,
                 title = "修改昵称",
-                subtitle = user?.name?.takeIf { it.isNotBlank() }?.let { "当前：$it · 同步到官方账号" }
-                    ?: "设置账号昵称并同步到官方账号",
+                subtitle = user?.name?.takeIf { it.isNotBlank() }?.let { "当前：$it" } ?: "未设置",
                 onClick = { showRename = true },
             )
             OasisRowDivider(startInset = 64)
             OasisActionRow(
                 icon = Icons.Rounded.Lock,
                 title = "交易密码",
-                subtitle = if (user?.payPwd == "Y") {
-                    "已设置 · 修改交易密码或短信重置"
-                } else {
-                    "设置或修改交易密码，忘记原密码可短信重置"
-                },
+                subtitle = if (user?.payPwd == "Y") "已设置" else "未设置",
                 onClick = { showPasswordDialog = true },
             )
         }
-        AdaptiveText(
-            text = "账号信息来自官方 acc/view-info 与 master.account；头像来自官方 img，加载失败时显示昵称首字。官方 3.1.11 未提供修改手机号或上传头像的接口，手机号与头像以官方返回为准。",
-            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-            color = adaptiveSecondaryTextColor(),
-        )
 
         SettingsSection(title = "支付设置") {
             NativeSettingsSegmentedGroup {
@@ -108,7 +98,7 @@ fun AccountSettingsScreen(
                     NativeSettingsToggleItem(
                         checked = (user?.useScore ?: 0) != 0,
                         title = "积分抵扣",
-                        description = "设备消费支付时使用积分抵扣（官方 useScore）",
+                        description = "设备消费时自动抵扣",
                         icon = Icons.Rounded.Stars,
                         onCheckedChange = onUpdateUseScore,
                     )
@@ -121,7 +111,7 @@ fun AccountSettingsScreen(
             OasisActionRow(
                 icon = Icons.Rounded.CheckCircle,
                 title = "免密支付签约",
-                subtitle = "查询官方签约渠道，完成支付宝免密签约或解除签约",
+                subtitle = "支付宝免密支付签约与解约",
                 onClick = {
                     localNotice = null
                     showAgreementDialog = true
@@ -133,18 +123,13 @@ fun AccountSettingsScreen(
                 title = "收款信息",
                 subtitle = user?.collectionInfo?.let { info ->
                     "${info.paymentMethodLabel()} · ${maskCollectionAccount(info.accountLabel())}"
-                } ?: "未读取到收款账户（可进入查看官方配置）",
+                } ?: "未配置",
                 onClick = {
                     localNotice = null
                     showCollectionDialog = true
                 },
             )
         }
-        AdaptiveText(
-            text = "免密签约通过官方 acc-pgas / sign-pga 获取渠道与签约参数并在支付宝内完成；收款账户来自 cas，修改需图形验证码与短信验证码。",
-            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-            color = adaptiveSecondaryTextColor(),
-        )
 
         SectionHeading("登录态")
         OasisPanel(modifier = Modifier.fillMaxWidth()) {
@@ -176,11 +161,6 @@ fun AccountSettingsScreen(
                 }
             }
         }
-        AdaptiveText(
-            text = "退出登录将清除本机登录态，本地设备分组/备注与钱包排序会保留。",
-            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-            color = adaptiveSecondaryTextColor(),
-        )
     }
 
     if (showRename) {
@@ -201,7 +181,7 @@ fun AccountSettingsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 AdaptiveText(
-                    text = "昵称最多 20 个字符，保存后写入官方账号。",
+                    text = "最多 20 个字符",
                     style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                     color = adaptiveSecondaryTextColor(),
                 )
@@ -273,7 +253,7 @@ fun AccountSettingsScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 AdaptiveText(
-                    text = "首次设置时原密码留空；已有交易密码需填写原密码。官方规则每 7 天最多重置 3 次。",
+                    text = "6 位数字，每 7 天最多重置 3 次",
                     style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                     color = adaptiveSecondaryTextColor(),
                 )
@@ -281,7 +261,7 @@ fun AccountSettingsScreen(
                 AppTextField(
                     value = oldPwd,
                     onValueChange = { oldPwd = it.filter(Char::isDigit).take(6) },
-                    label = "原交易密码（首次设置可留空）",
+                    label = "原交易密码（可选）",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -291,7 +271,7 @@ fun AccountSettingsScreen(
                 AppTextField(
                     value = newPwd,
                     onValueChange = { newPwd = it.filter(Char::isDigit).take(6) },
-                    label = "新交易密码（6 位数字）",
+                    label = "新交易密码",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -341,7 +321,7 @@ fun AccountSettingsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     AdaptiveText(
-                        text = "忘记原密码？短信重置交易密码",
+                        text = "短信重置交易密码",
                         style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
                         color = LocalContentColor.current,
                     )

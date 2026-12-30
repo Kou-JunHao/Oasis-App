@@ -74,8 +74,8 @@ fun WalletScreen(
     val ssvCount = missions.count { OasisMissionPolicy.isSsv(it) }
     val taskSubtitle = when {
         missions.isEmpty() -> if (state.loading) "正在加载…" else "暂无任务"
-        ssvCount > 0 -> "${missions.size} 个任务 · $ssvCount 个 SSV 暂不可用"
-        else -> "${missions.size} 个任务 · 与官方同步"
+        ssvCount > 0 -> "${missions.size} 个任务 · $ssvCount 项暂不可用"
+        else -> "${missions.size} 个任务 · 已同步"
     }
     val totalBalance = wallets.sumOf { it.total }
 

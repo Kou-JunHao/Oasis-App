@@ -32,7 +32,7 @@ fun SupportAboutScreen(
                 item(key = "help") {
                     NativeSettingsNavigationItem(
                         title = "帮助与在线客服",
-                        description = "FAQ 与官方在线客服",
+        description = "帮助与在线客服",
                         icon = Icons.Rounded.HelpOutline,
                         onClick = onOpenHelp,
                     )

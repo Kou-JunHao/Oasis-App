@@ -316,9 +316,7 @@ fun RechargeScreen(
                                         val channels = api.fetchPayChannels(orderId)
                                         val alipay = channels.firstOrNull { it.type == 21 }
                                         if (channels.isNotEmpty() && alipay == null) {
-                                            throw OasisApiException(
-                                                "官方支付渠道未提供支付宝：${channels.joinToString(" / ") { it.name }}",
-                                            )
+                                            throw OasisApiException("当前订单不支持支付宝支付")
                                         }
                                         val payInfo = api.initiatePayment(orderId, alipay?.type ?: 21)
                                         val activity = context.findActivity()

@@ -133,12 +133,6 @@ internal fun AgreementDialog(
                     style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
                     color = adaptiveOnSurfaceColor(),
                 )
-                Spacer(Modifier.height(6.dp))
-                AdaptiveText(
-                    text = "通过官方 pga 渠道签约免密扣款协议，签约在对应支付 App 内完成。",
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                )
                 if (wallets.size > 1) {
                     Spacer(Modifier.height(12.dp))
                     AdaptiveText(
@@ -173,14 +167,14 @@ internal fun AgreementDialog(
                 val alipay = loaded?.firstOrNull { it.type == 20 }
                 if (loading) {
                     AdaptiveText(
-                        text = "正在查询官方签约渠道…",
+                        text = "正在加载…",
                         style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                         color = adaptiveSecondaryTextColor(),
                     )
                 } else if (loaded != null) {
                     if (loaded.isEmpty()) {
                         AdaptiveText(
-                            text = "官方未返回可用签约渠道",
+                            text = "暂无可用渠道",
                             style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                             color = adaptiveSecondaryTextColor(),
                         )
@@ -201,7 +195,7 @@ internal fun AgreementDialog(
                                 Spacer(Modifier.width(8.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     AdaptiveText(
-                                        text = "${channel.name}（${channel.type}）",
+                                        text = channel.name,
                                         style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                                         color = adaptiveOnSurfaceColor(),
                                     )
@@ -229,7 +223,7 @@ internal fun AgreementDialog(
                             val result = runCatching {
                                 val signData = api.requestAgreementSign(endpointId, 20)
                                 if (signData.sign.isBlank()) {
-                                    throw OasisApiException("官方未返回签约参数")
+                                    throw OasisApiException("获取签约参数失败")
                                 }
                                 val activity = context.findActivity()
                                     ?: throw OasisApiException("无法启动支付宝")
@@ -334,7 +328,7 @@ internal fun AgreementDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 AdaptiveText(
-                    text = "确认解除当前账号的免密支付签约？解约后可能需要重新签约才能免密扣款，详见《解约须知》。",
+                    text = "确认解除当前账号的免密支付签约？",
                     style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                     color = adaptiveSecondaryTextColor(),
                 )
@@ -435,7 +429,7 @@ internal fun CollectionInfoDialog(
                 Spacer(Modifier.height(8.dp))
                 if (info == null) {
                     AdaptiveText(
-                        text = "未读取到官方收款账户信息（acc/view-info 的 cas 为空）。",
+                        text = "暂无收款信息",
                         style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                         color = adaptiveSecondaryTextColor(),
                     )
@@ -452,12 +446,14 @@ internal fun CollectionInfoDialog(
                     return@Column
                 }
                 AdaptiveText(
-                    text = "当前方式：${info.paymentMethodLabel()} · 状态 ${info.status}",
+                    text = info.paymentMethodLabel(),
                     style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                     color = adaptiveOnSurfaceColor(),
                 )
+                Spacer(Modifier.height(2.dp))
                 AdaptiveText(
-                    text = "当前收款账号：${maskCollectionAccount(info.accountLabel())}${if (info.pkName.isNotBlank()) " · ${info.pkName}" else ""}",
+                    text = maskCollectionAccount(info.accountLabel()) +
+                        if (info.pkName.isNotBlank()) " · ${info.pkName}" else "",
                     style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                     color = adaptiveSecondaryTextColor(),
                 )
@@ -471,16 +467,10 @@ internal fun CollectionInfoDialog(
                 }
                 if (info.isAlipay) {
                     Spacer(Modifier.height(12.dp))
-                    AdaptiveText(
-                        text = "修改支付宝收款账户需要图形验证码 + 短信验证码；不修改的字段留空即可。",
-                        style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                        color = adaptiveSecondaryTextColor(),
-                    )
-                    Spacer(Modifier.height(10.dp))
                     AppTextField(
                         value = name,
                         onValueChange = { name = it.take(30) },
-                        label = "姓名（留空保持不变）",
+                        label = "姓名（可选）",
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
@@ -488,7 +478,7 @@ internal fun CollectionInfoDialog(
                     AppTextField(
                         value = account,
                         onValueChange = { account = it.take(50) },
-                        label = "支付宝账号（留空保持不变）",
+                        label = "支付宝账号（可选）",
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
@@ -517,7 +507,7 @@ internal fun CollectionInfoDialog(
                                 )
                             } else {
                                 AdaptiveText(
-                                    text = "点击加载验证码",
+                                    text = "点击刷新",
                                     style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                                     color = adaptiveSecondaryTextColor(),
                                 )
@@ -576,7 +566,7 @@ internal fun CollectionInfoDialog(
                 } else {
                     Spacer(Modifier.height(8.dp))
                     AdaptiveText(
-                        text = "当前收款方式为${info.paymentMethodLabel()}；App 内暂只支持修改支付宝收款账户，其他收款方式请在官方 App 中调整。",
+                        text = "请在官方 App 修改该收款方式",
                         style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
                         color = adaptiveSecondaryTextColor(),
                     )

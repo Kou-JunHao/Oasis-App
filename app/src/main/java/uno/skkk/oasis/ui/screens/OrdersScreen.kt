@@ -502,7 +502,7 @@ internal fun OrderDetailScreen(
             }
             if (!loading && canPay && !alipayAvailable) {
                 Spacer(Modifier.height(10.dp))
-                InfoBanner(message = "当前订单支付渠道暂不支持应用内支付宝：${payChannels.joinToString(" / ") { it.name }}")
+                InfoBanner(message = "当前订单暂不支持支付宝支付")
             }
             if (orderId.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
@@ -590,13 +590,6 @@ internal fun OrderDetailScreen(
                     }
                 }
             }
-            if (canPay && payChannels.isNotEmpty()) {
-                AdaptiveText(
-                    text = "官方渠道支付方式：${payChannels.joinToString("、") { it.name }}",
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                    color = adaptiveSecondaryTextColor(),
-                )
-            }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -631,9 +624,7 @@ internal fun OrderDetailScreen(
                                     val channels = api.fetchPayChannels(orderId)
                                     val alipay = channels.firstOrNull { it.type == 21 }
                                     if (channels.isNotEmpty() && alipay == null) {
-                                        throw OasisApiException(
-                                            "官方支付渠道未提供支付宝：${channels.joinToString(" / ") { it.name }}",
-                                        )
+                                        throw OasisApiException("当前订单不支持支付宝支付")
                                     }
                                     val payInfo = api.initiatePayment(orderId, alipay?.type ?: 21)
                                     val activity = context.findActivity()

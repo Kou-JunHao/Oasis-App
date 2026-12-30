@@ -56,12 +56,6 @@ fun TaskCenterScreen(
         state.scoreMessage?.let { message ->
             InfoBanner(message = message, onClick = onClearScoreMessage)
         }
-        AdaptiveText(
-            text = "任务列表与官方 App 使用同一接口同步；可直接领取的任务支持一键领取（无需看广告），与签到共享 30 秒提交间隔；SSV 视频任务暂不可用，网页任务在应用内打开官方页面完成。",
-            modifier = Modifier.padding(horizontal = 4.dp),
-            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-            color = adaptiveSecondaryTextColor(),
-        )
         if (activeScore == null || missions.isEmpty()) {
             OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
@@ -182,18 +176,10 @@ private fun TaskRow(
             )
             Spacer(Modifier.height(2.dp))
             AdaptiveText(
-                text = mission.desc.ifBlank { "完成任务后由官方渠道发放积分" },
+                text = mission.desc.ifBlank { "完成任务获得积分" },
                 style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
                 color = adaptiveSecondaryTextColor(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(3.dp))
-            AdaptiveText(
-                text = "官方方式：${availability.officialMethod}",
-                style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
-                color = adaptiveSecondaryTextColor(),
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
