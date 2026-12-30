@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,7 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
+import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
+import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
@@ -42,13 +46,18 @@ fun TaskCenterScreen(
     state: OasisUiState,
     onBack: () -> Unit,
     onOpenMission: (ScoreMission) -> Unit,
+    onDirectClaim: (ScoreMission) -> Unit,
+    onClearScoreMessage: () -> Unit,
 ) {
     val activeScore = state.score
     val missions = activeScore?.missions.orEmpty()
 
     ComplianceScreen(title = "任务中心", onBack = onBack) {
+        state.scoreMessage?.let { message ->
+            InfoBanner(message = message, onClick = onClearScoreMessage)
+        }
         AdaptiveText(
-            text = "任务列表与官方 App 使用同一接口同步；SSV 广告任务暂不可用，网页任务在应用内打开官方页面完成。",
+            text = "任务列表与官方 App 使用同一接口同步；可直接领取的任务支持一键领取（无需看广告），与签到共享 30 秒提交间隔；SSV 视频任务暂不可用，网页任务在应用内打开官方页面完成。",
             modifier = Modifier.padding(horizontal = 4.dp),
             style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
             color = adaptiveSecondaryTextColor(),
@@ -96,7 +105,9 @@ fun TaskCenterScreen(
                             TaskRow(
                                 mission = mission,
                                 score = activeScore,
+                                isBusy = state.scoreBusy,
                                 onOpen = { onOpenMission(mission) },
+                                onDirectClaim = { onDirectClaim(mission) },
                             )
                             if (index < group.lastIndex) {
                                 OasisRowDivider(startInset = 68)
@@ -113,7 +124,9 @@ fun TaskCenterScreen(
 private fun TaskRow(
     mission: ScoreMission,
     score: OasisScore,
+    isBusy: Boolean,
     onOpen: () -> Unit,
+    onDirectClaim: () -> Unit,
 ) {
     val palette = OasisThemeTokens.palette
     val progress = score.missionProgress(mission)
@@ -132,7 +145,15 @@ private fun TaskRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClickLabel = "查看任务详情", onClick = onOpen)
+            .clickable(
+                onClickLabel = if (availability.action == OasisMissionAction.DirectClaim) "一键领取" else "查看任务详情",
+            ) {
+                if (availability.action == OasisMissionAction.DirectClaim) {
+                    onDirectClaim()
+                } else {
+                    onOpen()
+                }
+            }
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -187,17 +208,36 @@ private fun TaskRow(
                 color = if (mission.score > 0) adaptivePrimaryColor() else adaptiveSecondaryTextColor(),
                 maxLines = 1,
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                StatusChip(label = availability.action.label, color = statusColor)
-                AdaptiveIcon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = adaptiveSecondaryTextColor(),
-                )
+            if (availability.action == OasisMissionAction.DirectClaim) {
+                AdaptiveButton(
+                    onClick = onDirectClaim,
+                    enabled = !isBusy,
+                    prominent = true,
+                    materialContentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    AdaptiveText(
+                        text = when {
+                            isBusy -> "提交中…"
+                            else -> "一键领取"
+                        },
+                        style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
+                        color = LocalContentColor.current,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    StatusChip(label = availability.action.label, color = statusColor)
+                    AdaptiveIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = adaptiveSecondaryTextColor(),
+                    )
+                }
             }
         }
     }

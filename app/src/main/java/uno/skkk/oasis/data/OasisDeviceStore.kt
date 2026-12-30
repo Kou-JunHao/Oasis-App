@@ -14,9 +14,48 @@ data class OasisDeviceLocalState(
 /** 本地设备分组/备注/置顶，键名与旧 Flutter 版保持一致（oasis_prefs）。 */
 class OasisDeviceStore(context: Context) {
     private val prefs = context.getSharedPreferences("oasis_prefs", Context.MODE_PRIVATE)
+    private val database = OasisLocalDatabase(context)
     private val gson = Gson()
 
     fun load(): OasisDeviceLocalState {
+        if (database.isDeviceDataMigrated()) {
+            return normalize(
+                OasisDeviceLocalState(
+                    groups = database.loadDeviceGroups(),
+                    groupMap = database.loadGroupMap(),
+                    notes = database.loadNotes(),
+                    pinnedIds = database.loadPinnedIds(),
+                ),
+            )
+        }
+        val legacy = normalize(loadLegacyPrefs())
+        database.saveDeviceLocal(
+            groups = legacy.groups,
+            groupMap = legacy.groupMap,
+            notes = legacy.notes,
+            pinnedIds = legacy.pinnedIds,
+        )
+        database.markDeviceDataMigrated()
+        return legacy
+    }
+
+    fun save(
+        groups: List<OasisDeviceGroup>,
+        groupMap: Map<String, String>,
+        notes: Map<String, String>,
+        pinnedIds: List<String>,
+    ) {
+        val normalized = normalize(OasisDeviceLocalState(groups, groupMap, notes, pinnedIds))
+        database.saveDeviceLocal(
+            groups = normalized.groups,
+            groupMap = normalized.groupMap,
+            notes = normalized.notes,
+            pinnedIds = normalized.pinnedIds,
+        )
+        if (!database.isDeviceDataMigrated()) database.markDeviceDataMigrated()
+    }
+
+    private fun loadLegacyPrefs(): OasisDeviceLocalState {
         val loadedGroups = runCatching {
             val raw = prefs.getString("device_groups", null)
             if (raw.isNullOrBlank()) emptyList() else gson.fromJson<List<OasisDeviceGroup>>(
@@ -24,11 +63,6 @@ class OasisDeviceStore(context: Context) {
                 object : TypeToken<List<OasisDeviceGroup>>() {}.type,
             )
         }.getOrDefault(emptyList()).toMutableList()
-        if (loadedGroups.none { it.id == "default" }) {
-            loadedGroups.add(0, OasisDeviceGroup(id = "default", name = "未分组", isDefault = true))
-        }
-        val groups = loadedGroups.distinctBy { it.id }
-        val validIds = groups.map { it.id }.toSet()
 
         val rawMap = runCatching {
             val raw = prefs.getString("device_group_map", null)
@@ -37,9 +71,6 @@ class OasisDeviceStore(context: Context) {
                 object : TypeToken<Map<String, String>>() {}.type,
             )
         }.getOrDefault(emptyMap())
-        val groupMap = rawMap.mapValues { (_, groupId) ->
-            if (groupId in validIds) groupId else "default"
-        }
 
         val notes = runCatching {
             val raw = prefs.getString("device_notes", null)
@@ -57,22 +88,29 @@ class OasisDeviceStore(context: Context) {
             )
         }.getOrDefault(emptyList())
 
-        return OasisDeviceLocalState(groups, groupMap, notes, pinned)
+        return OasisDeviceLocalState(loadedGroups, rawMap, notes, pinned)
     }
 
-    fun save(
-        groups: List<OasisDeviceGroup>,
-        groupMap: Map<String, String>,
-        notes: Map<String, String>,
-        pinnedIds: List<String>,
-    ) {
-        prefs.edit()
-            .putString("device_groups", gson.toJson(groups))
-            .putString("device_group_map", gson.toJson(groupMap))
-            .putString("device_notes", gson.toJson(notes))
-            .putString("pinned_devices", gson.toJson(pinnedIds))
-            .apply()
+    private fun normalize(state: OasisDeviceLocalState): OasisDeviceLocalState {
+        val groups = state.groups.toMutableList()
+        if (groups.none { it.id == "default" }) {
+            groups.add(0, OasisDeviceGroup(id = "default", name = "未分组", isDefault = true))
+        }
+        val normalizedGroups = groups.distinctBy { it.id }.mapIndexed { index, group ->
+            if (group.sortOrder == 0) group.copy(sortOrder = index) else group
+        }
+        val validIds = normalizedGroups.map { it.id }.toSet()
+        val normalizedMap = state.groupMap.mapValues { (_, groupId) ->
+            if (groupId in validIds) groupId else "default"
+        }
+        return OasisDeviceLocalState(
+            groups = normalizedGroups,
+            groupMap = normalizedMap,
+            notes = state.notes.filterValues { it.isNotBlank() },
+            pinnedIds = state.pinnedIds.distinct(),
+        )
     }
+
 }
 
 /** 设备列表排序/分组筛选/本地搜索（与旧 Flutter 语义一致：置顶设备在前，后置顶的优先）。 */

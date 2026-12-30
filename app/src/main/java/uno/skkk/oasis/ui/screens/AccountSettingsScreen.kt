@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Stars
@@ -59,6 +61,9 @@ fun AccountSettingsScreen(
     var showRename by remember { mutableStateOf(false) }
     var showPasswordDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var showAgreementDialog by remember { mutableStateOf(false) }
+    var showCollectionDialog by remember { mutableStateOf(false) }
+    var localNotice by remember { mutableStateOf<String?>(null) }
 
     ComplianceScreen(title = "账号", onBack = onBack) {
         OasisAccountCard(
@@ -66,7 +71,7 @@ fun AccountSettingsScreen(
             onClick = null,
             showChevron = false,
         )
-        state.accountMessage?.let { message ->
+        (localNotice ?: state.accountMessage)?.let { message ->
             InfoBanner(message = message)
         }
 
@@ -110,6 +115,36 @@ fun AccountSettingsScreen(
                 }
             }
         }
+
+        SectionHeading("支付与收款")
+        OasisPanel(modifier = Modifier.fillMaxWidth()) {
+            OasisActionRow(
+                icon = Icons.Rounded.CheckCircle,
+                title = "免密支付签约",
+                subtitle = "查询官方签约渠道，完成支付宝免密签约或解除签约",
+                onClick = {
+                    localNotice = null
+                    showAgreementDialog = true
+                },
+            )
+            OasisRowDivider(startInset = 64)
+            OasisActionRow(
+                icon = Icons.Rounded.AccountBalanceWallet,
+                title = "收款信息",
+                subtitle = user?.collectionInfo?.let { info ->
+                    "${info.paymentMethodLabel()} · ${maskCollectionAccount(info.accountLabel())}"
+                } ?: "未读取到收款账户（可进入查看官方配置）",
+                onClick = {
+                    localNotice = null
+                    showCollectionDialog = true
+                },
+            )
+        }
+        AdaptiveText(
+            text = "免密签约通过官方 acc-pgas / sign-pga 获取渠道与签约参数并在支付宝内完成；收款账户来自 cas，修改需图形验证码与短信验证码。",
+            style = adaptiveFootnoteStyle(MaterialTheme.typography.bodySmall),
+            color = adaptiveSecondaryTextColor(),
+        )
 
         SectionHeading("登录态")
         OasisPanel(modifier = Modifier.fillMaxWidth()) {
@@ -370,5 +405,27 @@ fun AccountSettingsScreen(
                 }
             }
         }
+    }
+
+    if (showAgreementDialog) {
+        AgreementDialog(
+            state = state,
+            onDismiss = { showAgreementDialog = false },
+            onMessage = { message ->
+                localNotice = message
+                onReloadSession()
+            },
+        )
+    }
+
+    if (showCollectionDialog) {
+        CollectionInfoDialog(
+            state = state,
+            onDismiss = { showCollectionDialog = false },
+            onMessage = { message ->
+                localNotice = message
+                onReloadSession()
+            },
+        )
     }
 }

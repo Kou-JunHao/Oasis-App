@@ -69,6 +69,60 @@ internal fun parsePayChannels(root: JsonObject?): List<OasisPayChannel> {
     }
 }
 
+internal fun parseCollectionInfo(node: JsonObject?): OasisCollectionInfo? {
+    node ?: return null
+    return OasisCollectionInfo(
+        type = node.int("type", 0),
+        accType = node.int("accType", 0),
+        status = node.int("status", 0),
+        oid = node.str("oid"),
+        pkName = node.str("pkName"),
+        pkPn = node.str("pkPn"),
+        bkName = node.str("bkName"),
+        bkNo = node.str("bkNo"),
+        bkCode = node.str("bkCode"),
+        holder = node.str("holder"),
+        socialCode = node.str("socialCode"),
+        socialName = node.str("socialName"),
+    )
+}
+
+internal fun parseAgreementChannels(root: JsonObject?): List<OasisAgreementChannel> {
+    val channels = root?.obj("data")?.arr("channels") ?: return emptyList()
+    return channels.mapNotNull { el ->
+        val o = el.obj() ?: return@mapNotNull null
+        val type = o.int("type", -1)
+        if (type <= 0) return@mapNotNull null
+        OasisAgreementChannel(
+            type = type,
+            name = o.str("name").ifBlank { agreementTypeLabel(type) },
+            description = o.str("desc"),
+            seq = o.int("seq", 0),
+            id = o.str("id"),
+        )
+    }.sortedBy { it.seq }
+}
+
+internal fun parseAgreementSign(root: JsonObject?): OasisAgreementSign {
+    val data = root?.obj("data")
+    return OasisAgreementSign(
+        sign = data?.str("sign").orEmpty(),
+        status = data?.int("status", 0) ?: 0,
+        type = data?.int("type", 0) ?: 0,
+        appId = data?.str("appId").orEmpty(),
+        code = data?.str("code").orEmpty(),
+        orderId = data?.str("oId").orEmpty().ifBlank { data?.str("oid").orEmpty() },
+        liabilityId = data?.str("lId").orEmpty().ifBlank { data?.str("lid").orEmpty() },
+    )
+}
+
+internal fun agreementTypeLabel(type: Int): String = when (type) {
+    10 -> "微信"
+    20 -> "支付宝"
+    40 -> "云闪付"
+    else -> "渠道 $type"
+}
+
 private fun JsonObject?.dbl(key: String, def: Double = 0.0): Double {
     val e = this?.get(key) ?: return def
     if (e.isJsonNull || !e.isJsonPrimitive) return def
@@ -226,7 +280,70 @@ class OasisApi(
             avatar = data.str("img"),
             useScore = data.intOrNull("useScore"),
             payPwd = data.str("payPwd"),
+            collectionInfo = parseCollectionInfo(data.obj("cas")),
         )
+    }
+
+    /** 收款账户设置：图形验证码 + 短信验证码。 */
+    fun sendCollectionSmsCode(seed: Double, captcha: String) {
+        val body = JsonObject().apply {
+            addProperty("s", seed)
+            addProperty("authCode", captcha)
+        }
+        postJson("api/v1/acc/cac/code", auth = true, body = body)
+    }
+
+    /** UpdateAccountSettingParm：smsCode + cas（字段按官方 CollectingAccountSettingInfo）。 */
+    fun updateCollectionInfo(smsCode: String, info: OasisCollectionInfo) {
+        val cas = JsonObject().apply {
+            addProperty("type", info.type)
+            if (info.accType != 0) addProperty("accType", info.accType)
+            if (info.oid.isNotBlank()) addProperty("oid", info.oid)
+            if (info.pkName.isNotBlank()) addProperty("pkName", info.pkName)
+            if (info.pkPn.isNotBlank()) addProperty("pkPn", info.pkPn)
+            if (info.bkName.isNotBlank()) addProperty("bkName", info.bkName)
+            if (info.bkNo.isNotBlank()) addProperty("bkNo", info.bkNo)
+            if (info.bkCode.isNotBlank()) addProperty("bkCode", info.bkCode)
+            if (info.holder.isNotBlank()) addProperty("holder", info.holder)
+            if (info.socialCode.isNotBlank()) addProperty("socialCode", info.socialCode)
+            if (info.socialName.isNotBlank()) addProperty("socialName", info.socialName)
+        }
+        val body = JsonObject().apply {
+            addProperty("smsCode", smsCode)
+            add("cas", cas)
+        }
+        postJson("api/v1/acc/upt", auth = true, body = body)
+    }
+
+    /** 官方免密支付签约渠道：GET /api/v1/ui/app/acc-pgas?eid= */
+    fun fetchAgreementChannels(endpointId: String): List<OasisAgreementChannel> =
+        parseAgreementChannels(get("api/v1/ui/app/acc-pgas", mapOf("eid" to endpointId)))
+
+    /** 官方获取签约参数：GET /api/v1/ui/app/sign-pga?eid=&type= */
+    fun requestAgreementSign(endpointId: String, type: Int): OasisAgreementSign =
+        parseAgreementSign(
+            get(
+                "api/v1/ui/app/sign-pga",
+                mapOf("eid" to endpointId, "type" to type.toString()),
+            ),
+        )
+
+    /** 官方查询签约状态：GET /api/v1/ui/app/pga-check?eid=&cardNo=&isCombine= */
+    fun checkAgreement(endpointId: String, cardNo: String = "", isCombine: Boolean = false): OasisAgreementSign =
+        parseAgreementSign(
+            get(
+                "api/v1/ui/app/pga-check",
+                mapOf(
+                    "eid" to endpointId,
+                    "cardNo" to cardNo,
+                    "isCombine" to isCombine.toString(),
+                ),
+            ),
+        )
+
+    /** 官方解约：GET /api/v1/pga/unsign-owner */
+    fun unsignAgreement() {
+        get("api/v1/pga/unsign-owner")
     }
 
     /** 官方「修改昵称」：POST /api/v1/acc/upt，body 为 ModifyUserInfoParm 的 name 字段。 */

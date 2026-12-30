@@ -7,6 +7,53 @@ data class OasisUser(
     val avatar: String = "",
     val useScore: Int? = null,
     val payPwd: String = "",
+    val collectionInfo: OasisCollectionInfo? = null,
+)
+
+data class OasisCollectionInfo(
+    val type: Int = 0,
+    val accType: Int = 0,
+    val status: Int = 0,
+    val oid: String = "",
+    val pkName: String = "",
+    val pkPn: String = "",
+    val bkName: String = "",
+    val bkNo: String = "",
+    val bkCode: String = "",
+    val holder: String = "",
+    val socialCode: String = "",
+    val socialName: String = "",
+) {
+    val isAlipay: Boolean get() = type == 3
+
+    fun paymentMethodLabel(): String = when (type) {
+        1 -> "微信"
+        2 -> "微信银行卡"
+        3 -> "支付宝"
+        4 -> "支付宝银行卡"
+        5 -> "杉德银行卡"
+        else -> "未配置"
+    }
+
+    fun accountLabel(): String = pkPn.ifBlank { bkNo }.ifBlank { oid }.ifBlank { "未填写" }
+}
+
+data class OasisAgreementChannel(
+    val type: Int,
+    val name: String,
+    val description: String = "",
+    val seq: Int = 0,
+    val id: String = "",
+)
+
+data class OasisAgreementSign(
+    val sign: String = "",
+    val status: Int = 0,
+    val type: Int = 0,
+    val appId: String = "",
+    val code: String = "",
+    val orderId: String = "",
+    val liabilityId: String = "",
 )
 
 data class OasisPayChannel(

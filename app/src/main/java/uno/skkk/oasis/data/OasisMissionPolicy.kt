@@ -38,7 +38,7 @@ object OasisMissionPolicy {
 
     fun officialMethod(mission: ScoreMission): String = when (mission.refId) {
         REF_REWARDED_VIDEO -> "观看官方激励视频广告（SSV）"
-        REF_FULL_AD -> "观看官方全屏广告（SSV）"
+        REF_FULL_AD -> "官方积分接口直接领取（无需观看广告）"
         REF_MM_YUANWEI -> "打开官方「玩赚广告」任务页"
         REF_YUYUETUI_NEWS -> "打开官方 H5「看资讯」任务页"
         REF_YUYUETUI_BIZ -> "打开官方 H5「逛一逛」任务页（支付宝小程序）"
@@ -49,7 +49,7 @@ object OasisMissionPolicy {
         REF_REWARDED_VIDEO ->
             "官方 App 调用激励视频广告 SDK，用户完整观看并收到服务端奖励回调（SSV）后，才提交积分。"
         REF_FULL_AD ->
-            "官方 App 展示全屏广告，广告关闭回调后才提交积分。"
+            "官方 App 展示全屏广告后提交积分；Oasis 直接调用同一官方 score-send 接口，不展示广告，服务端固定发放 +10 积分，每日 3 次。"
         REF_MM_YUANWEI ->
             "官方 App 通过玩赚广告专用任务页打开并完成广告任务，由官方渠道回传结果后发分。"
         REF_YUYUETUI_NEWS, REF_YUYUETUI_BIZ ->
@@ -79,7 +79,7 @@ object OasisMissionPolicy {
             return OasisMissionAvailability(
                 action = OasisMissionAction.DirectClaim,
                 officialMethod = method,
-                reason = "可直接调用官方积分提交接口（不展示广告），服务端固定发放 +${mission.score} 积分，每日 3 次。",
+                reason = "无需观看广告，点击即可领取；服务端固定发放 +${mission.score} 积分，每日 3 次，与签到共享 30 秒提交间隔。",
                 supported = true,
             )
         }

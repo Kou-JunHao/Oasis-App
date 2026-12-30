@@ -447,6 +447,8 @@ fun OasisApp() {
                         state = state,
                         onBack = { showTaskCenter = false },
                         onOpenMission = { mission -> detailMission = mission },
+                        onDirectClaim = viewModel::executeTask,
+                        onClearScoreMessage = viewModel::clearScoreMessage,
                     )
                     return@Box
                 }
