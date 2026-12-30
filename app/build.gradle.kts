@@ -36,8 +36,8 @@ android {
         applicationId = "uno.skkk.oasis"
         minSdk = 29
         targetSdk = 37
-        versionCode = 300
-        versionName = "3.0.0"
+        versionCode = 299
+        versionName = "2.9.9"
         buildConfigField("String", "BUILD_TIME_UTC", "\"$buildInstant\"")
         buildConfigField("String", "BUILD_TIMESTAMP", "\"$buildTimestamp\"")
         buildConfigField("String", "BUILD_TIME_TEXT", "\"$buildTimeText\"")
