@@ -98,10 +98,6 @@ fun OrdersScreen(
         modifier = pageModifier.fillMaxSize(),
         verticalSpacing = 10.dp,
     ) {
-        val cancelMessage = state.orderCancelMessage
-        if (cancelMessage != null) {
-            InfoBanner(message = cancelMessage, onClick = onClearOrderCancelMessage)
-        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -386,7 +382,6 @@ internal fun OrderDetailScreen(
     cancelMessage: String?,
     onBack: () -> Unit,
     onCancel: () -> Unit,
-    onClearCancelMessage: () -> Unit,
     onOrderChanged: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -486,11 +481,6 @@ internal fun OrderDetailScreen(
             if (errorMessage != null) {
                 Spacer(Modifier.height(10.dp))
                 InfoBanner(message = errorMessage)
-            }
-            val cancelError = cancelMessage?.takeIf { it.isNotBlank() && it != "订单已取消" }
-            if (cancelError != null) {
-                Spacer(Modifier.height(10.dp))
-                InfoBanner(message = cancelError, onClick = onClearCancelMessage)
             }
             payError?.let {
                 Spacer(Modifier.height(10.dp))

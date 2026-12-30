@@ -33,7 +33,6 @@ import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.AppTextField
-import io.github.xiaotong6666.uihelper.adaptive.InfoBanner
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
@@ -51,6 +50,7 @@ fun AccountSettingsScreen(
     onBack: () -> Unit,
     onReloadSession: () -> Unit,
     onLogout: () -> Unit,
+    onShowMessage: (String) -> Unit,
     onUpdateNickname: (String) -> Unit,
     onUpdateUseScore: (Boolean) -> Unit,
     onUpdatePayPassword: (String, String?) -> Unit,
@@ -63,7 +63,6 @@ fun AccountSettingsScreen(
     var showResetConfirm by remember { mutableStateOf(false) }
     var showAgreementDialog by remember { mutableStateOf(false) }
     var showCollectionDialog by remember { mutableStateOf(false) }
-    var localNotice by remember { mutableStateOf<String?>(null) }
 
     ComplianceScreen(title = "账号", onBack = onBack) {
         OasisAccountCard(
@@ -71,10 +70,6 @@ fun AccountSettingsScreen(
             onClick = null,
             showChevron = false,
         )
-        (localNotice ?: state.accountMessage)?.let { message ->
-            InfoBanner(message = message)
-        }
-
         SectionHeading("账号管理")
         OasisPanel(modifier = Modifier.fillMaxWidth()) {
             OasisActionRow(
@@ -113,7 +108,6 @@ fun AccountSettingsScreen(
                 title = "免密支付签约",
                 subtitle = "支付宝免密支付签约与解约",
                 onClick = {
-                    localNotice = null
                     showAgreementDialog = true
                 },
             )
@@ -125,7 +119,6 @@ fun AccountSettingsScreen(
                     "${info.paymentMethodLabel()} · ${maskCollectionAccount(info.accountLabel())}"
                 } ?: "未配置",
                 onClick = {
-                    localNotice = null
                     showCollectionDialog = true
                 },
             )
@@ -392,7 +385,7 @@ fun AccountSettingsScreen(
             state = state,
             onDismiss = { showAgreementDialog = false },
             onMessage = { message ->
-                localNotice = message
+                onShowMessage(message)
                 onReloadSession()
             },
         )
@@ -403,7 +396,7 @@ fun AccountSettingsScreen(
             state = state,
             onDismiss = { showCollectionDialog = false },
             onMessage = { message ->
-                localNotice = message
+                onShowMessage(message)
                 onReloadSession()
             },
         )

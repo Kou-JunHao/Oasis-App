@@ -33,10 +33,25 @@ enum class OasisLegalPage(val title: String, val url: String) {
     Agreement("用户协议", "https://cloud.hnkzy.com/h5/#/pages/app/agreement"),
 }
 
+data class InAppWebTarget(
+    val title: String,
+    val url: String,
+)
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LegalWebScreen(
     page: OasisLegalPage,
+    onBack: () -> Unit,
+) {
+    InAppWebScreen(title = page.title, url = page.url, onBack = onBack)
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun InAppWebScreen(
+    title: String,
+    url: String,
     onBack: () -> Unit,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -68,7 +83,7 @@ fun LegalWebScreen(
     }
 
     DetailPageHost(
-        title = page.title,
+        title = title,
         onBack = onBack,
         enableBlurBackdrop = false,
     ) { contentPadding, scrollModifier ->
@@ -87,7 +102,7 @@ fun LegalWebScreen(
                     },
                 )
             }
-            key(page.url, reloadTick) {
+            key(url, reloadTick) {
                 AndroidView(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -131,7 +146,7 @@ fun LegalWebScreen(
                                 }
                             }
                             webView = this
-                            loadUrl(page.url)
+                            loadUrl(url)
                         }
                     },
                     update = {},

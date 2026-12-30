@@ -11,7 +11,23 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
-class OasisApiException(message: String) : Exception(message)
+class OasisApiException(
+    message: String,
+    val authExpired: Boolean = false,
+) : Exception(message)
+
+/** 全局登录失效事件：任意 OasisApi 实例收到 -99 / 401 时通知当前 ViewModel 回到登录页。 */
+object OasisAuthBus {
+    @Volatile
+    var onExpired: (() -> Unit)? = null
+
+    fun notifyExpired() {
+        onExpired?.invoke()
+    }
+}
+
+internal fun isAuthExpiredResponse(httpCode: Int, apiCode: Int, authenticated: Boolean): Boolean =
+    authenticated && (httpCode == 401 || apiCode == -99)
 
 data class OasisLoginResult(val token: String, val uid: String)
 
@@ -157,6 +173,7 @@ private fun JsonArray?.strList(): List<String> = this?.mapNotNull { e ->
 
 class OasisApi(
     private val clientVersionProvider: () -> String = { OasisClientVersion.current() },
+    private val onAuthExpired: () -> Unit = { OasisAuthBus.notifyExpired() },
     private val tokenProvider: () -> String?,
 ) {
     private val client = OkHttpClient.Builder()
@@ -192,9 +209,16 @@ class OasisApi(
     }
 
     private fun executeJson(request: Request): JsonObject {
+        val authenticated = request.header("Authorization") != null
         client.newCall(request).execute().use { response ->
             OasisServerClock.syncFromDateHeader(response.header("Date"))
-            if (!response.isSuccessful) throw OasisApiException("HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                if (isAuthExpiredResponse(response.code, 0, authenticated)) {
+                    onAuthExpired()
+                    throw OasisApiException("登录状态已过期", authExpired = true)
+                }
+                throw OasisApiException("HTTP ${response.code}")
+            }
             val text = response.body?.string().orEmpty()
             if (text.isBlank()) throw OasisApiException("服务器返回空响应")
             val root = try {
@@ -205,7 +229,10 @@ class OasisApi(
             val code = if (root.has("code")) root.int("code", 0) else 0
             if (code != 0) {
                 val msg = root.str("msg", "请求失败（code=$code）")
-                if (code == -99) throw OasisApiException("登录状态已过期")
+                if (isAuthExpiredResponse(200, code, authenticated)) {
+                    onAuthExpired()
+                    throw OasisApiException("登录状态已过期", authExpired = true)
+                }
                 throw OasisApiException(msg)
             }
             return root

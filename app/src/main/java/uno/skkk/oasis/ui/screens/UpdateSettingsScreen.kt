@@ -21,13 +21,11 @@ import uno.skkk.oasis.BuildConfig
 fun UpdateSettingsScreen(
     autoCheckUpdate: Boolean,
     updateChecking: Boolean,
-    updateMessage: String?,
     mirrorName: String,
     onBack: () -> Unit,
     onAutoCheckUpdateChange: (Boolean) -> Unit,
     onOpenMirrors: () -> Unit,
     onCheckUpdate: () -> Unit,
-    onClearUpdateMessage: () -> Unit,
 ) {
     ComplianceScreen(title = "更新与镜像", onBack = onBack) {
         SettingsSection(title = "更新") {
@@ -52,11 +50,10 @@ fun UpdateSettingsScreen(
                 item(key = "check_update") {
                     NativeSettingsNavigationItem(
                         title = if (updateChecking) "正在检查…" else "检查更新",
-                        description = updateMessage.orEmpty(),
+                        description = "",
                         icon = Icons.Rounded.Update,
                         onClick = {
                             if (!updateChecking) {
-                                onClearUpdateMessage()
                                 onCheckUpdate()
                             }
                         },
@@ -65,7 +62,7 @@ fun UpdateSettingsScreen(
             }
         }
         AdaptiveText(
-            text = "当前版本 ${BuildConfig.VERSION_NAME}（Build ${BuildConfig.VERSION_CODE}）。检查更新使用 GitHub Releases，镜像失败时会自动回退。",
+            text = "当前版本 ${BuildConfig.VERSION_NAME}（Build ${BuildConfig.VERSION_CODE}）",
             modifier = Modifier
                 .padding(horizontal = 4.dp)
                 .padding(top = 4.dp),

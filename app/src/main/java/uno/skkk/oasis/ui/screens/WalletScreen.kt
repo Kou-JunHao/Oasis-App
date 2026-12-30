@@ -54,7 +54,6 @@ fun WalletScreen(
     pageModifier: Modifier,
     onRefresh: () -> Unit,
     onSignIn: () -> Unit,
-    onClearScoreMessage: () -> Unit,
     onOpenRecords: () -> Unit,
     onOpenSignIn: () -> Unit,
     onOpenTaskCenter: () -> Unit,
@@ -138,11 +137,6 @@ fun WalletScreen(
             glasmioIcon = Icons.Rounded.Star,
             modifier = Modifier.fillMaxWidth(),
         )
-
-        val scoreMessage = state.scoreMessage
-        if (scoreMessage != null) {
-            InfoBanner(message = scoreMessage, onClick = onClearScoreMessage)
-        }
 
         SectionHeading("常用功能")
         OasisPanel(modifier = Modifier.fillMaxWidth()) {

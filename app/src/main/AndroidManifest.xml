@@ -50,6 +50,10 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <receiver
+            android:name=".data.OasisInstallResultReceiver"
+            android:exported="false" />
+
         <service
             android:name=".widget.OasisTileService"
             android:exported="true"

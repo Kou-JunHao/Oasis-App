@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCircularProgressIndicator
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveSurfaceTone
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
@@ -56,6 +58,7 @@ fun LoginScreen(
     onRefreshCaptcha: () -> Unit,
     onRequestSms: () -> Unit,
     onLogin: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -64,12 +67,30 @@ fun LoginScreen(
             .padding(horizontal = 20.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.Center,
     ) {
-        AdaptiveText(
-            text = "登录",
-            style = adaptiveTitleStyle(MaterialTheme.typography.headlineMedium),
-            color = adaptiveOnSurfaceColor(),
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AdaptiveText(
+                text = "登录",
+                style = adaptiveTitleStyle(MaterialTheme.typography.headlineMedium),
+                color = adaptiveOnSurfaceColor(),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 4.dp),
+            )
+            AdaptiveFilledIconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.size(40.dp),
+            ) {
+                AdaptiveIcon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "设置与更新",
+                    modifier = Modifier.size(20.dp),
+                    tint = adaptiveOnSurfaceColor(),
+                )
+            }
+        }
         Spacer(Modifier.height(20.dp))
 
         AdaptiveCardSurface(
@@ -118,7 +139,7 @@ fun LoginScreen(
                             bitmap = captchaBitmap,
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                         )
                         state.captchaLoading -> AdaptiveCircularProgressIndicator(modifier = Modifier.size(22.dp))
                         else -> AdaptiveIcon(

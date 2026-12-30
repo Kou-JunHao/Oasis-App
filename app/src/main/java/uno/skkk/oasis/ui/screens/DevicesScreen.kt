@@ -186,9 +186,6 @@ fun DevicesScreen(
         if (state.error != null) {
             InfoBanner(message = state.error, onClick = onRefresh)
         }
-        if (state.actionMessage != null) {
-            InfoBanner(message = state.actionMessage)
-        }
 
         if (state.loading && state.devices.isEmpty()) {
             OasisPanel(

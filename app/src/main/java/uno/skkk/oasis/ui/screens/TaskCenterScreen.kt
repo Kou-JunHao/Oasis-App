@@ -47,15 +47,11 @@ fun TaskCenterScreen(
     onBack: () -> Unit,
     onOpenMission: (ScoreMission) -> Unit,
     onDirectClaim: (ScoreMission) -> Unit,
-    onClearScoreMessage: () -> Unit,
 ) {
     val activeScore = state.score
     val missions = activeScore?.missions.orEmpty()
 
     ComplianceScreen(title = "任务中心", onBack = onBack) {
-        state.scoreMessage?.let { message ->
-            InfoBanner(message = message, onClick = onClearScoreMessage)
-        }
         if (activeScore == null || missions.isEmpty()) {
             OasisPanel(
                 modifier = Modifier.fillMaxWidth(),

@@ -64,9 +64,12 @@ import uno.skkk.oasis.ui.screens.ScannerScreen
 import uno.skkk.oasis.ui.screens.RechargeScreen
 import uno.skkk.oasis.ui.screens.HelpScreen
 import uno.skkk.oasis.ui.screens.GitHubMirrorScreen
+import uno.skkk.oasis.ui.screens.InAppWebScreen
+import uno.skkk.oasis.ui.screens.InAppWebTarget
 import uno.skkk.oasis.ui.screens.LegalWebScreen
 import uno.skkk.oasis.ui.screens.MissionDetailScreen
 import uno.skkk.oasis.ui.screens.OasisLegalPage
+import uno.skkk.oasis.ui.screens.OasisToastHost
 import uno.skkk.oasis.ui.screens.OrderDetailScreen
 import uno.skkk.oasis.ui.screens.ScoreExchangeScreen
 import uno.skkk.oasis.ui.screens.WalletDetailScreen
@@ -122,7 +125,9 @@ fun OasisApp() {
     var showWaterCards by remember { mutableStateOf(false) }
     var webTaskMission by remember { mutableStateOf<ScoreMission?>(null) }
     var showHelp by remember { mutableStateOf(false) }
+    var helpWebTarget by remember { mutableStateOf<InAppWebTarget?>(null) }
     var legalWebPage by remember { mutableStateOf<OasisLegalPage?>(null) }
+    var showLoginUpdateSettings by remember { mutableStateOf(false) }
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var disclaimerAccepted by remember { mutableStateOf(prefs.getBoolean("disclaimer_accepted", false)) }
     LaunchedEffect(state.tokenPresent) {
@@ -143,7 +148,10 @@ fun OasisApp() {
             showWaterCards = false
             webTaskMission = null
             showHelp = false
+            helpWebTarget = null
             legalWebPage = null
+        } else {
+            showLoginUpdateSettings = false
         }
     }
     LaunchedEffect(state.orderCancelMessage) {
@@ -204,6 +212,15 @@ fun OasisApp() {
                     .fillMaxSize()
                     .background(OasisThemeTokens.palette.groupedBackground),
             ) {
+                OasisToastHost(
+                    message = state.toastMessage
+                        ?: state.scoreMessage
+                        ?: state.accountMessage
+                        ?: state.actionMessage
+                        ?: state.orderCancelMessage
+                        ?: state.updateMessage,
+                    onDismiss = viewModel::clearToast,
+                )
                 if (!disclaimerAccepted) {
                     DisclaimerGate(
                         onAccept = {
@@ -218,6 +235,7 @@ fun OasisApp() {
                     UpdateDialog(
                         info = updateInfo,
                         downloading = state.updateDownloading,
+                        progress = state.updateProgress,
                         error = state.updateDownloadError,
                         onDismiss = viewModel::dismissUpdate,
                         onDownload = viewModel::downloadUpdate,
@@ -228,6 +246,22 @@ fun OasisApp() {
                     )
                 }
                 if (!state.tokenPresent) {
+                    if (showLoginUpdateSettings) {
+                        if (showMirrors) {
+                            GitHubMirrorScreen(onBack = { showMirrors = false })
+                            return@Box
+                        }
+                        UpdateSettingsScreen(
+                            autoCheckUpdate = state.autoCheckUpdate,
+                            updateChecking = state.updateChecking,
+                            mirrorName = OasisMirrorStore.selectedMirror(application).name,
+                            onBack = { showLoginUpdateSettings = false },
+                            onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
+                            onOpenMirrors = { showMirrors = true },
+                            onCheckUpdate = { viewModel.checkUpdate(manual = true) },
+                        )
+                        return@Box
+                    }
                     LoginScreen(
                         state = loginState,
                         onPhoneChange = viewModel::updateLoginPhone,
@@ -236,6 +270,7 @@ fun OasisApp() {
                         onRefreshCaptcha = viewModel::refreshCaptcha,
                         onRequestSms = viewModel::requestSmsCode,
                         onLogin = viewModel::login,
+                        onOpenSettings = { showLoginUpdateSettings = true },
                     )
                     return@Box
                 }
@@ -277,10 +312,24 @@ fun OasisApp() {
                     return@Box
                 }
                 if (showHelp) {
-                    HelpScreen(
-                        onBack = { showHelp = false },
-                        onOpenUrl = { url -> uriHandler.openUri(url) },
-                    )
+                    val target = helpWebTarget
+                    if (target != null) {
+                        InAppWebScreen(
+                            title = target.title,
+                            url = target.url,
+                            onBack = { helpWebTarget = null },
+                        )
+                    } else {
+                        HelpScreen(
+                            onBack = {
+                                showHelp = false
+                                helpWebTarget = null
+                            },
+                            onOpenWeb = { title, url ->
+                                helpWebTarget = InAppWebTarget(title = title, url = url)
+                            },
+                        )
+                    }
                     return@Box
                 }
                 val openWebTask = webTaskMission
@@ -305,8 +354,6 @@ fun OasisApp() {
                         onBack = { detailMission = null },
                         onOpenWebTask = { webTaskMission = openMission },
                         claiming = state.scoreBusy,
-                        scoreMessage = state.scoreMessage,
-                        onClearScoreMessage = viewModel::clearScoreMessage,
                         onDirectClaim = { viewModel.executeTask(openMission) },
                     )
                     return@Box
@@ -345,7 +392,6 @@ fun OasisApp() {
                             viewModel.clearOrderCancelMessage()
                         },
                         onCancel = { viewModel.cancelOrder(openOrder) },
-                        onClearCancelMessage = viewModel::clearOrderCancelMessage,
                         onOrderChanged = { viewModel.refresh(silent = true) },
                     )
                     return@Box
@@ -391,13 +437,11 @@ fun OasisApp() {
                         UpdateSettingsScreen(
                             autoCheckUpdate = state.autoCheckUpdate,
                             updateChecking = state.updateChecking,
-                            updateMessage = state.updateMessage,
                             mirrorName = OasisMirrorStore.selectedMirror(application).name,
                             onBack = { settingsPage = null },
                             onAutoCheckUpdateChange = viewModel::setAutoCheckUpdate,
                             onOpenMirrors = { showMirrors = true },
                             onCheckUpdate = { viewModel.checkUpdate(manual = true) },
-                            onClearUpdateMessage = viewModel::clearUpdateMessage,
                         )
                         return@Box
                     }
@@ -411,6 +455,7 @@ fun OasisApp() {
                             onBack = { settingsPage = null },
                             onReloadSession = viewModel::reloadSession,
                             onLogout = viewModel::logout,
+                            onShowMessage = viewModel::showToast,
                             onUpdateNickname = viewModel::updateNickname,
                             onUpdateUseScore = viewModel::updateUseScore,
                             onUpdatePayPassword = viewModel::updatePayPassword,
@@ -422,6 +467,7 @@ fun OasisApp() {
                         SupportAboutScreen(
                             onBack = { settingsPage = null },
                             onOpenHelp = {
+                                helpWebTarget = null
                                 showHelp = true
                             },
                             onOpenSupportAuthor = {
@@ -448,7 +494,6 @@ fun OasisApp() {
                         state = state,
                         onBack = { showSignIn = false },
                         onSignIn = viewModel::signIn,
-                        onClearScoreMessage = viewModel::clearScoreMessage,
                     )
                     return@Box
                 }
@@ -458,7 +503,6 @@ fun OasisApp() {
                         onBack = { showTaskCenter = false },
                         onOpenMission = { mission -> detailMission = mission },
                         onDirectClaim = viewModel::executeTask,
-                        onClearScoreMessage = viewModel::clearScoreMessage,
                     )
                     return@Box
                 }
@@ -611,11 +655,10 @@ fun OasisApp() {
                         1 -> WalletScreen(
                             state = state,
                             contentPadding = contentPadding,
-                            pageModifier = pageModifier,
-                            onRefresh = viewModel::refresh,
-                            onSignIn = viewModel::signIn,
-                            onClearScoreMessage = viewModel::clearScoreMessage,
-                            onOpenRecords = { showScoreRecords = true },
+                    pageModifier = pageModifier,
+                    onRefresh = viewModel::refresh,
+                    onSignIn = viewModel::signIn,
+                    onOpenRecords = { showScoreRecords = true },
                             onOpenSignIn = { showSignIn = true },
                             onOpenTaskCenter = { showTaskCenter = true },
                             onOpenWaterCards = { showWaterCards = true },

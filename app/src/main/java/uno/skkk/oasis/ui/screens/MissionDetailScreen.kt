@@ -55,8 +55,6 @@ fun MissionDetailScreen(
     onBack: () -> Unit,
     onOpenWebTask: (() -> Unit)? = null,
     claiming: Boolean = false,
-    scoreMessage: String? = null,
-    onClearScoreMessage: (() -> Unit)? = null,
     onDirectClaim: (() -> Unit)? = null,
 ) {
     val palette = OasisThemeTokens.palette
@@ -115,11 +113,6 @@ fun MissionDetailScreen(
                     color = adaptiveOnSurfaceColor(),
                 )
             }
-        }
-
-        val message = scoreMessage
-        if (message != null) {
-            InfoBanner(message = message, onClick = { onClearScoreMessage?.invoke() })
         }
 
         SectionHeading("任务状态")

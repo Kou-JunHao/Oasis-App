@@ -1,13 +1,10 @@
 package uno.skkk.oasis.ui
 
 import android.app.Application
-import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
-import android.os.Environment
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
@@ -22,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uno.skkk.oasis.data.OasisApi
+import uno.skkk.oasis.data.OasisAuthBus
 import uno.skkk.oasis.data.OasisDevice
 import uno.skkk.oasis.data.OasisDeviceAction
 import uno.skkk.oasis.data.OasisDeviceControlPolicy
@@ -34,13 +32,17 @@ import uno.skkk.oasis.data.OasisSession
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisUser
 import uno.skkk.oasis.data.OasisUpdateChecker
+import uno.skkk.oasis.data.OasisUpdateInstaller
 import uno.skkk.oasis.data.OasisMirrorStore
 import uno.skkk.oasis.data.OasisOrderPolicy
 import uno.skkk.oasis.data.OasisMissionPolicy
 import uno.skkk.oasis.data.OasisMissionAction
 import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
+import uno.skkk.oasis.BuildConfig
+import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
 private const val DEVICE_ACTION_CONFIRM_ATTEMPTS = 6
@@ -53,6 +55,10 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     private val deviceStore = OasisDeviceStore(application.applicationContext)
     private val initialDeviceLocal = deviceStore.load()
     private val api = OasisApi { session.token }
+    private val sessionExpiryHandled = AtomicBoolean(false)
+    private val authExpiredHandler: () -> Unit = { handleAuthExpired() }
+    private val startupUpdateNotice: String? =
+        OasisUpdateInstaller.consumeStartupResult(application.applicationContext, BuildConfig.VERSION_NAME)
 
     private val _state = MutableStateFlow(
         OasisUiState(
@@ -65,6 +71,7 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
             pinnedDeviceIds = initialDeviceLocal.pinnedIds,
             walletOrder = prefs.getString("wallet_order", "").orEmpty()
                 .split('\u001F').filter { it.isNotBlank() },
+            toastMessage = startupUpdateNotice,
         ),
     )
     val state: StateFlow<OasisUiState> = _state.asStateFlow()
@@ -76,12 +83,15 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
     private var lastScoreSubmitAt = 0L
 
     init {
+        OasisAuthBus.onExpired = authExpiredHandler
+        registerInstallResultReceiver()
         if (session.token != null) refresh() else refreshCaptcha()
         if (_state.value.autoCheckUpdate) checkUpdate(manual = false)
     }
 
     fun reloadSession() {
         val present = session.token != null
+        if (present) sessionExpiryHandled.set(false)
         _state.update {
             it.copy(
                 tokenPresent = present,
@@ -897,16 +907,45 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         _state.update { it.copy(autoCheckUpdate = enabled) }
     }
 
+    fun showToast(message: String) {
+        _state.update { it.copy(toastMessage = message) }
+    }
+
+    fun clearToast() {
+        _state.update {
+            it.copy(
+                toastMessage = null,
+                scoreMessage = null,
+                accountMessage = null,
+                actionMessage = null,
+                orderCancelMessage = null,
+                updateMessage = null,
+            )
+        }
+    }
+
+    fun clearAccountMessage() {
+        _state.update { it.copy(accountMessage = null) }
+    }
+
     fun clearUpdateMessage() {
         _state.update { it.copy(updateMessage = null, updateDownloadError = null) }
     }
 
     fun dismissUpdate() {
-        _state.update { it.copy(updateInfo = null, updateMessage = null, updateDownloadError = null) }
+        if (_state.value.updateDownloading) return
+        _state.update {
+            it.copy(
+                updateInfo = null,
+                updateMessage = null,
+                updateProgress = null,
+                updateDownloadError = null,
+            )
+        }
     }
 
     fun checkUpdate(manual: Boolean = true) {
-        if (_state.value.updateChecking) return
+        if (_state.value.updateChecking || _state.value.updateDownloading) return
         _state.update { it.copy(updateChecking = true, updateMessage = null, updateDownloadError = null) }
         viewModelScope.launch {
             val appContext = getApplication<Application>()
@@ -924,7 +963,11 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             _state.update {
                 it.copy(
                     updateChecking = false,
-                    updateInfo = info ?: it.updateInfo,
+                    updateInfo = when {
+                        info != null -> info
+                        manual -> null
+                        else -> it.updateInfo
+                    },
                     updateMessage = when {
                         result.isFailure -> if (manual) "检查失败：${result.exceptionOrNull()?.message ?: "网络错误"}" else null
                         info == null -> if (manual) "当前已是最新版本" else null
@@ -935,87 +978,167 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
         }
     }
 
-    private var updateDownloadId = -1L
-    private var downloadReceiverRegistered = false
-
-    private val downloadReceiver = object : BroadcastReceiver() {
+    private var installResultReceiverRegistered = false
+    private val installResultReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: return
-            if (id == -1L || id != updateDownloadId) return
             val app = getApplication<Application>()
-            val manager = app.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager ?: return
-            manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
-                if (!cursor.moveToFirst()) return
-                when (cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                    DownloadManager.STATUS_SUCCESSFUL -> {
-                        val uri = manager.getUriForDownloadedFile(id)
-                        _state.update { it.copy(updateDownloading = false, updateMessage = "下载完成，正在安装") }
-                        if (uri != null) launchApkInstaller(uri)
-                    }
-                    DownloadManager.STATUS_FAILED -> {
-                        val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                        _state.update { it.copy(updateDownloading = false, updateDownloadError = "下载失败（$reason）") }
-                    }
-                }
+            val success = intent?.getBooleanExtra(OasisUpdateInstaller.EXTRA_SUCCESS, false) ?: false
+            val message = intent?.getStringExtra(OasisUpdateInstaller.EXTRA_MESSAGE)
+                ?.takeIf { it.isNotBlank() }
+                ?: if (success) "安装成功" else "安装失败"
+            OasisUpdateInstaller.clearStoredResult(app)
+            _state.update {
+                it.copy(
+                    updateDownloading = false,
+                    updateProgress = null,
+                    updateMessage = message,
+                    updateDownloadError = if (success) null else message,
+                    toastMessage = message,
+                )
             }
         }
+    }
+
+    private fun registerInstallResultReceiver() {
+        if (installResultReceiverRegistered) return
+        ContextCompat.registerReceiver(
+            getApplication(),
+            installResultReceiver,
+            IntentFilter(OasisUpdateInstaller.ACTION_INSTALL_RESULT),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        installResultReceiverRegistered = true
     }
 
     fun downloadUpdate() {
         val info = _state.value.updateInfo ?: return
         if (_state.value.updateDownloading) return
         if (info.downloadUrl.isBlank()) {
-            _state.update { it.copy(updateDownloadError = "没有可用的安装包") }
+            val message = "没有可用的安装包"
+            _state.update { it.copy(updateDownloadError = message, toastMessage = message) }
             return
         }
         val app = getApplication<Application>()
-        val manager = app.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-        if (manager == null) {
-            _state.update { it.copy(updateDownloadError = "系统下载服务不可用") }
+        if (!OasisUpdateInstaller.hasInstallPermission(app)) {
+            val opened = OasisUpdateInstaller.openInstallPermissionSettings(app)
+            val message = if (opened) "请允许安装未知应用后重试" else "无法打开安装权限设置"
+            _state.update { it.copy(updateDownloadError = message, toastMessage = message) }
             return
         }
-        val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
-            .setTitle("Oasis-${info.tagName}.apk")
-            .setDescription("Oasis 更新")
-            .setMimeType("application/vnd.android.package-archive")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Oasis-${safeTag}.apk")
-        updateDownloadId = manager.enqueue(request)
-        if (!downloadReceiverRegistered) {
-            ContextCompat.registerReceiver(
-                app,
-                downloadReceiver,
-                IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                ContextCompat.RECEIVER_EXPORTED,
+        val cached = OasisUpdateInstaller.cachedApk(app, info.tagName)
+        if (OasisUpdateInstaller.isApkFile(cached)) {
+            installUpdate(cached, info.tagName)
+            return
+        }
+        _state.update {
+            it.copy(
+                updateDownloading = true,
+                updateProgress = 0,
+                updateDownloadError = null,
+                updateMessage = "开始下载…",
+                toastMessage = "开始下载…",
             )
-            downloadReceiverRegistered = true
         }
-        _state.update { it.copy(updateDownloading = true, updateDownloadError = null, updateMessage = "开始下载…") }
-    }
-
-    private fun launchApkInstaller(uri: Uri) {
-        val app = getApplication<Application>()
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { app.startActivity(intent) }.onFailure { error ->
-            _state.update {
-                it.copy(updateDownloadError = "无法启动安装：${error.message ?: "请允许安装未知应用"}")
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    OasisUpdateInstaller.download(app, info.downloadUrl, info.tagName) { percent ->
+                        _state.update { current ->
+                            if (current.updateDownloading) current.copy(updateProgress = percent) else current
+                        }
+                    }
+                }
+            }
+            val file = result.getOrNull()
+            if (file != null) {
+                _state.update { it.copy(updateDownloading = false, updateProgress = 100) }
+                installUpdate(file, info.tagName)
+            } else {
+                val message = "下载失败：${result.exceptionOrNull()?.message ?: "网络错误"}"
+                _state.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = null,
+                        updateDownloadError = message,
+                        toastMessage = message,
+                    )
+                }
             }
         }
     }
 
-    override fun onCleared() {
-        if (downloadReceiverRegistered) {
-            runCatching { getApplication<Application>().unregisterReceiver(downloadReceiver) }
+    private fun installUpdate(file: File, version: String) {
+        val app = getApplication<Application>()
+        if (!OasisUpdateInstaller.hasInstallPermission(app)) {
+            val opened = OasisUpdateInstaller.openInstallPermissionSettings(app)
+            val message = if (opened) "请允许安装未知应用后重试" else "无法打开安装权限设置"
+            _state.update { it.copy(updateDownloadError = message, toastMessage = message) }
+            return
         }
-        downloadReceiverRegistered = false
+        runCatching { OasisUpdateInstaller.install(app, file, version) }
+            .onSuccess {
+                val message = "已调起安装，请在系统界面确认"
+                _state.update {
+                    it.copy(
+                        updateInfo = null,
+                        updateDownloading = false,
+                        updateProgress = null,
+                        updateDownloadError = null,
+                        updateMessage = message,
+                        toastMessage = message,
+                    )
+                }
+            }
+            .onFailure { error ->
+                file.delete()
+                val message = "无法启动安装：${error.message ?: "未知错误"}"
+                _state.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = null,
+                        updateDownloadError = message,
+                        toastMessage = message,
+                    )
+                }
+            }
+    }
+
+    private fun handleAuthExpired() {
+        if (session.token == null) return
+        if (!sessionExpiryHandled.compareAndSet(false, true)) return
+        session.clear()
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            val local = deviceStore.load()
+            val message = "登录状态已过期，请重新登录"
+            _state.value = OasisUiState(
+                tokenPresent = false,
+                autoCheckUpdate = prefs.getBoolean("auto_check_update", true),
+                deviceGroups = local.groups,
+                deviceGroupMap = local.groupMap,
+                deviceNotes = local.notes,
+                pinnedDeviceIds = local.pinnedIds,
+                walletOrder = prefs.getString("wallet_order", "").orEmpty()
+                    .split('\u001F').filter { it.isNotBlank() },
+                toastMessage = message,
+            )
+            _loginState.value = OasisLoginState(notice = message)
+            refreshCaptcha()
+        }
+    }
+
+    override fun onCleared() {
+        if (installResultReceiverRegistered) {
+            runCatching { getApplication<Application>().unregisterReceiver(installResultReceiver) }
+        }
+        installResultReceiverRegistered = false
+        if (OasisAuthBus.onExpired === authExpiredHandler) {
+            OasisAuthBus.onExpired = null
+        }
         super.onCleared()
     }
 
     fun logout() {
+        sessionExpiryHandled.set(false)
         session.clear()
         val local = deviceStore.load()
         _state.value = OasisUiState(
@@ -1118,6 +1241,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             }
             val logged = result.getOrNull()
             if (logged != null) {
+                sessionExpiryHandled.set(false)
                 session.saveLogin(logged.token, logged.uid, login.phone)
                 _loginState.value = OasisLoginState()
                 _state.value = OasisUiState(tokenPresent = true, user = session.userOrNull(), loading = true)

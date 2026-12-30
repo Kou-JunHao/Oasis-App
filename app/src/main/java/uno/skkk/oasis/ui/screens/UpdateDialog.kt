@@ -32,6 +32,7 @@ import uno.skkk.oasis.data.OasisUpdateInfo
 fun UpdateDialog(
     info: OasisUpdateInfo,
     downloading: Boolean,
+    progress: Int?,
     error: String?,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
@@ -89,7 +90,11 @@ fun UpdateDialog(
                         prominent = true,
                     ) {
                         AdaptiveText(
-                            text = if (downloading) "下载中" else "立即更新",
+                            text = when {
+                                downloading && progress != null -> "下载中 $progress%"
+                                downloading -> "下载中"
+                                else -> "立即更新"
+                            },
                             style = adaptiveBodyStyle(MaterialTheme.typography.labelLarge),
                             color = LocalContentColor.current,
                         )

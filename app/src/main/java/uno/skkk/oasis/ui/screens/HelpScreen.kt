@@ -41,7 +41,7 @@ import uno.skkk.oasis.data.OasisSession
 @Composable
 fun HelpScreen(
     onBack: () -> Unit,
-    onOpenUrl: (String) -> Unit,
+    onOpenWeb: (title: String, url: String) -> Unit,
 ) {
     val context = LocalContext.current
     val session = remember(context) { OasisSession(context.applicationContext) }
@@ -85,8 +85,8 @@ fun HelpScreen(
                                 .ifBlank { user?.id?.trim().orEmpty() }
                             val url = "https://ai-assistant.ilife798.com/#/chat" +
                                 "?ticket=${Uri.encode(ticket)}&userId=${Uri.encode(uid)}"
-                            runCatching { onOpenUrl(url) }.onFailure {
-                                supportError = "无法打开浏览器，请稍后重试"
+                            runCatching { onOpenWeb("在线客服", url) }.onFailure {
+                                supportError = "无法打开页面，请稍后重试"
                             }
                         }.onFailure {
                             supportLoading = false
@@ -154,7 +154,7 @@ fun HelpScreen(
                         title = title,
                         subtitle = "",
                         iconTint = adaptivePrimaryColor(),
-                        onClick = { onOpenUrl(url) },
+                        onClick = { onOpenWeb(title, url) },
                         trailing = {
                             AdaptiveIcon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,

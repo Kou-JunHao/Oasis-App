@@ -48,7 +48,6 @@ fun SignInScreen(
     state: OasisUiState,
     onBack: () -> Unit,
     onSignIn: () -> Unit,
-    onClearScoreMessage: () -> Unit,
 ) {
     val palette = OasisThemeTokens.palette
     val score = state.score
@@ -118,11 +117,6 @@ fun SignInScreen(
                     )
                 }
             }
-        }
-
-        val message = state.scoreMessage
-        if (message != null) {
-            InfoBanner(message = message, onClick = onClearScoreMessage)
         }
 
         if (score != null && (
