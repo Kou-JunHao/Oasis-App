@@ -520,7 +520,7 @@ fun NativeSettingsNavigationItem(
             GlasmioPreferenceEntry(
                 title = { Text(title, style = IosTypography.body, color = LocalGlassColors.current.content) },
                 modifier = modifier,
-                description = description,
+                description = description?.takeIf { it.isNotBlank() },
                 icon = icon?.let { { GlasmioSettingsIcon(it) } },
                 onClick = onClick,
                 trailingContent = { GlasmioSettingsAccessory("chevron.forward") },
@@ -543,7 +543,7 @@ fun NativeSettingsNavigationItem(
                         )
                     }
                 },
-                supportingContent = description?.let { { Text(it) } },
+                supportingContent = description?.takeIf { it.isNotBlank() }?.let { { Text(it) } },
                 trailingContent = {
                     Icon(
                         imageVector = FluentIcons.Regular.FluentChevronRight,
@@ -899,7 +899,7 @@ fun NativeSettingsToggleItem(
         UiMode.Miuix -> SettingsToggleItemMiuix(
             checked = checked,
             title = title,
-            description = description,
+            description = description.takeIf { it.isNotBlank() }.orEmpty(),
             icon = icon,
             onToggle = { onCheckedChange(!checked) },
         )
@@ -916,7 +916,7 @@ fun NativeSettingsToggleItem(
             GlasmioPreferenceEntry(
                 title = { Text(title, style = IosTypography.body, color = LocalGlassColors.current.content) },
                 modifier = modifier,
-                description = description,
+                description = description.takeIf { it.isNotBlank() },
                 icon = icon?.let { { GlasmioSettingsIcon(it) } },
                 content = if (stacked) {
                     { Box(Modifier.padding(top = 8.dp)) { switch() } }
@@ -1026,7 +1026,7 @@ fun NativeSettingsDropdownItem(
     when (LocalUiMode.current) {
         UiMode.Miuix -> SettingsDropdownItemMiuix(
             title = title,
-            description = description,
+            description = description.takeIf { it.isNotBlank() }.orEmpty(),
             items = items,
             selectedIndex = selectedIndex,
             icon = icon,
@@ -1047,7 +1047,7 @@ fun NativeSettingsDropdownItem(
             GlasmioPreferenceEntry(
                 title = { Text(title, style = IosTypography.body, color = LocalGlassColors.current.content) },
                 modifier = modifier,
-                description = description,
+                description = description.takeIf { it.isNotBlank() },
                 icon = icon?.let { { GlasmioSettingsIcon(it) } },
                 showTopSeparator = (LocalNativeSettingsGroupPosition.current?.index ?: 0) > 0,
                 content = if (stacked) {
