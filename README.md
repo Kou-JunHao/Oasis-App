@@ -59,10 +59,10 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 
 ## Redroid 硬件 GPU 实验状态
 
-- 临时容器（5556）已验证：bionic 进程内 Polygon（Mesa 24.0.8 Android no-DRM）+ Gallium D3D12 可在宿主 RX 580 上真实渲染，`eglprobe` 回读正确；SurfaceFlinger 的 `GLES` 报告为 `Microsoft Corporation, D3D12 (Radeon RX 580 Series)`，Settings 能启动并产生帧统计。
-- 尚未解决：RenderEngine 合成 FBO 不完整、无当前上下文创建的 AHB EGLImage 跨上下文数据丢失、缺少 GPU→AHB 回写，导致 `screencap` 失败和画面不正确；systemui 仍崩溃循环。
-- 混合路线（app 进程 D3D12 + SF 保持 SwiftShader）：实测 Settings/launcher 进程已加载 D3D12 UMD 并产生帧统计、SF 软件合成下 `screencap` 可成功，但 HWUI 仍报 `glTexSubImage2D invalid texture level 0`、systemui 崩溃循环，截图全黑，暂不能作为部分成果。
-- 因此 `redroid14` 保持原样（guest/SwiftShader + 数据卷未动），未切换为硬件 GPU；完整证据、补丁与复现脚本见 `_re/redroid/GPU_ACCEL.md`。
+- 临时容器（5556）已验证：bionic 进程内 Polygon（Mesa 24.0.8 Android no-DRM）+ Gallium D3D12 可在宿主 RX 580 上真实渲染，`eglprobe` 回读正确；SurfaceFlinger 的 `GLES` 可报告 `Microsoft Corporation, D3D12 (Radeon RX 580 Series)`。
+- 格式矩阵定位并规避了 Mesa 24.0.8 拒绝 `GL_BGRA8_EXT` 内部格式的问题：`MESA_EXTENSION_OVERRIDE=-GL_EXT_texture_format_BGRA8888` 消除了 Settings/launcher/Oasis 的 `glTexSubImage2D invalid texture level 0`。
+- **混合路线（app 进程 D3D12 + SF 保持 SwiftShader）**：Settings/launcher 正常显示（`screencap` 1080x1920、218 色），真实 Oasis 3.1.11 APK 的 Splash/隐私弹窗画面可见；但 systemui 在 Mesa 注入下仍崩溃：`texspy` 已定位到 HWUI/Skia 在 `glEGLImageTargetTexture2DOES` 绑定的纹理上调用 `glTexSubImage2D`，Polygon/Mesa 的 CPU-staging DRIimage 纹理没有常规 level 0 存储，无法靠环境变量规避，需改 Mesa/Polygon 或隔离 systemui 注入。Oasis WebView 主界面全黑，全 D3D12 SurfaceFlinger 的 RenderEngine FBO 失败仍在，因此暂不能切换。
+- 因此 `redroid14` 保持原样（guest/SwiftShader + 数据卷未动），未切换为硬件 GPU；完整证据、补丁与复现脚本见 `_re/redroid/GPU_ACCEL.md`，截图见 `_re/redroid/gpu/hybrid_bgra_settings.png`、`oasis_3.1.11_splash_dialog_visible.png`。
 
 ## 参考项目与许可
 
