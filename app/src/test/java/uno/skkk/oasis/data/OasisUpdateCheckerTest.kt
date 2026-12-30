@@ -167,6 +167,27 @@ class OasisUpdateCheckerTest {
     }
 
     @Test
+    fun preChannelPicksHighestVersionRegardlessOfReleaseOrder() {
+        val releases = JsonParser.parseString(
+            """
+            [
+              {"tag_name": "v2.9.9", "draft": false, "prerelease": true},
+              {"tag_name": "v3.0.0", "draft": false, "prerelease": true},
+              {"tag_name": "v2.1.2", "draft": false, "prerelease": false}
+            ]
+            """.trimIndent(),
+        )
+        assertEquals(
+            "v3.0.0",
+            OasisUpdateChecker.selectRelease(releases, OasisUpdateChannel.PRE)?.get("tag_name")?.asString,
+        )
+        assertEquals(
+            "v2.1.2",
+            OasisUpdateChecker.selectRelease(releases, OasisUpdateChannel.STABLE)?.get("tag_name")?.asString,
+        )
+    }
+
+    @Test
     fun updateChannelStorageFallsBackToStable() {
         assertEquals(OasisUpdateChannel.STABLE, OasisUpdateChannel.fromStorage(null))
         assertEquals(OasisUpdateChannel.STABLE, OasisUpdateChannel.fromStorage("unknown"))
