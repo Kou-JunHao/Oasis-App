@@ -45,22 +45,23 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 - **登录**：图形验证码 + 短信验证码 + 3.1.10+ keyed BLAKE3 登录签名（服务器时间校正）；登录态保存在 `oasis_prefs`，兼容本地 token 注入验证
 - **设备**：状态 Hero 卡片与分组列表；列表与在线/运行状态、启动/停止、15 秒前台轮询；本地设备分组的新增/重命名/删除/筛选、备注（≤30 字）、置顶、搜索（备注/名称/ID/地址）；详情页 5 秒轮询（累计出水量、实时流速、脉冲、工作模式、错误码、付费方式、分路）；手输设备 ID 添加、CameraX + ML Kit 扫码添加、二次确认删除；可设为桌面小部件/快捷磁贴默认设备
 - **钱包与积分**：用户信息、多钱包余额（总余额/现金/赠送）、钱包明细（线上/线下 × 现金/赠送）、钱包排序与恢复默认；积分 Hero 卡片、每日签到、7 天签到日历与连签奖励规则、任务执行（`popsreen` 可提交，`1705776998` 需官方激励视频不直发，30 秒冷却）、积分明细与可自定义比例的用水估算（显示开关、基准金额/水量、恢复默认）；积分兑换到水卡余额（账单核对、待确认不重试）；钱包充值产品列表 + 支付宝订单/支付流程
-- **订单**：分页与去重加载、按状态筛选（全部/未付款/待确认/已付款/订单失败/已取消）、订单详情（`bill/view-full`）
+- **订单**：分页与去重加载、按状态筛选（全部/未付款/待确认/已付款/订单失败/已取消）、订单详情（`bill/view-full`）、取消订单（仅未付款/待确认显示，二次确认；`bill/cancel` 为旧 Oasis 接口，当前账号没有可取消订单，仅完成逻辑与构建验证）
 - **更新**：GitHub Release 检查（语义版本比较、按 ABI 选择 APK）、GitHub 镜像源（官方 / gh-proxy 预设 + 自定义增删、选择持久化、失败回退、APK 下载地址镜像改写）、自动检查更新开关、更新说明弹窗（清理 Markdown 标记）、DownloadManager 下载与安装器调用
 - **桌面能力**：桌面小部件、快捷设置磁贴、接水监测前台服务（10 秒用量轮询 / 30 秒积分流水结算）及通知
 - **外观与设置**：四套真实 UI 库切换，主题深浅/跟随系统、Material 动态取色与主题色、MIUIX OS3/OS4、Fluent 冷雾质感；伪装版本号（自定义 `VersionCode` / `User-Agent`，留空恢复 3.1.11）
 - **合规与帮助**：首次启动免责声明（5 秒后可同意）、隐私协议、用户协议、开源许可、帮助 FAQ（`/h5/data.json`）、在线客服（`sys/ticket` 后打开官方客服页）、支持作者入口、版本与 UI 库信息
-- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量；`OasisUpdateCheckerTest` 覆盖版本比较、ABI 选包、镜像 URL 与自定义镜像编码；`OasisWaterEstimateTest` 覆盖用水估算比例与格式化；`OasisClientVersionTest` 覆盖伪装版本号校验；`QrParserTest` 覆盖设备二维码解析（共 15 项）
+- **测试**：`OasisSignerTest` 覆盖登录/积分签名及多 chunk keyed BLAKE3 向量；`OasisUpdateCheckerTest` 覆盖版本比较、ABI 选包、镜像 URL 与自定义镜像编码；`OasisWaterEstimateTest` 覆盖用水估算比例与格式化；`OasisClientVersionTest` 覆盖伪装版本号校验；`OasisOrderPolicyTest` 覆盖订单取消状态门槛；`QrParserTest` 覆盖设备二维码解析（共 16 项）
 
 ## 尚未移植
 
-- 订单取消（`bill/cancel` 未出现在官方 3.1.11 Retrofit 接口清单，且当前账号没有未付款/待确认订单可实测）、提交工单/我的工单
+- 提交工单/我的工单
 - 推送通知（官方 API 未发现推送 SDK）、多设备类型详情（门锁、考勤、BLE 等，当前账号均为水控/直饮机）
 
 ## Redroid 硬件 GPU 实验状态
 
 - 临时容器（5556）已验证：bionic 进程内 Polygon（Mesa 24.0.8 Android no-DRM）+ Gallium D3D12 可在宿主 RX 580 上真实渲染，`eglprobe` 回读正确；SurfaceFlinger 的 `GLES` 报告为 `Microsoft Corporation, D3D12 (Radeon RX 580 Series)`，Settings 能启动并产生帧统计。
 - 尚未解决：RenderEngine 合成 FBO 不完整、无当前上下文创建的 AHB EGLImage 跨上下文数据丢失、缺少 GPU→AHB 回写，导致 `screencap` 失败和画面不正确；systemui 仍崩溃循环。
+- 混合路线（app 进程 D3D12 + SF 保持 SwiftShader）：实测 Settings/launcher 进程已加载 D3D12 UMD 并产生帧统计、SF 软件合成下 `screencap` 可成功，但 HWUI 仍报 `glTexSubImage2D invalid texture level 0`、systemui 崩溃循环，截图全黑，暂不能作为部分成果。
 - 因此 `redroid14` 保持原样（guest/SwiftShader + 数据卷未动），未切换为硬件 GPU；完整证据、补丁与复现脚本见 `_re/redroid/GPU_ACCEL.md`。
 
 ## 参考项目与许可
