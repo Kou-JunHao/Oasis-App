@@ -133,13 +133,22 @@ object OasisUpdateChecker {
         } else {
             listOfNotNull(root.asObj())
         }
-        return candidates.firstOrNull { release ->
-            if (release.get("draft").asBool()) return@firstOrNull false
+        val eligible = candidates.filter { release ->
+            if (release.get("draft").asBool()) return@filter false
             when (channel) {
                 OasisUpdateChannel.STABLE -> !release.get("prerelease").asBool()
                 OasisUpdateChannel.PRE -> true
             }
         }
+        var best: JsonObject? = null
+        for (release in eligible) {
+            if (best == null) {
+                best = release
+            } else if (isNewerVersion(release.get("tag_name").asStr(), best.get("tag_name").asStr())) {
+                best = release
+            }
+        }
+        return best
     }
 
     fun check(
