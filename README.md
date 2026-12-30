@@ -1,143 +1,123 @@
-# Oasis App - Anti-Ad <details><summary>~~i████798~~</summary>iLife798</details> 项目
+# Oasis Flutter - 生活用水管理应用
 
-这是一个针对<details><summary>~~i████798~~</summary>iLife798</details>用户的去广告解决方案项目
+## 项目概述
 
-## 项目结构
+Oasis 是一个基于 Flutter 构建的生活用水管理应用，从原有的 Kotlin 项目迁移而来。
 
-### 📱 oasis_flutter (主要开发版本)
-位于 `oasis_flutter/` 文件夹下，这是 **OasisAPP** 的 Flutter 跨平台实现。
+## 技术特性
 
-- **应用包名**: `uno.skkk.oasis`
+### 平台支持
+- **Android 7.0 - Android 15** (API Level 24-34)
+- 兼容 Android 7.0 (Nougat) 及以上版本
+
+### 设计特性
+- ✨ **Material 3 设计** - 采用 Google 最新的 Material Design 3 设计语言
+- 🌓 **深色模式** - 完整支持深色模式，可自动跟随系统设置
+- 🎨 **莫奈取色** (Material You) - 支持动态主题颜色，与系统壁纸主题联动
+- 📱 **响应式设计** - 适配不同屏幕尺寸
+
+### 核心功能
+- 用水数据管理
+- 设备管理
+- 数据统计和分析
+- 个人中心
+
+## 应用信息
+
+- **包名**: `uno.skkk.oasis`
+- **版本号**: 2.0.0
 - **最低支持版本**: Android 7.0 (API 24)
-- **目标版本**: Android 16 (API 36)
-- **开发框架**: Flutter 3.27+
-- **架构**: Provider 状态管理 + Material Design 3
-
-#### 主要特性
-- 跨平台支持（Android为主）
-- 现代化的 Material Design 3 界面
-- 流畅的用户体验
-- 应用内更新功能
-- 完整的设备管理和控制
-- 钱包充值与订单管理
-
-### 🚧 Oasis-Android (已暂停维护)
-位于 `Oasis-Android/` 文件夹下，这是 **OasisAPP** 的 Android 原生实现。
-
-- **状态**: ⚠️ **暂停维护，建议使用 Flutter 版本**
-- **应用包名**: `uno.skkk.oasis`
-- **开发语言**: Kotlin
-- **架构**: 使用 Hilt 依赖注入，ViewBinding
-
-> **注意**: Kotlin 版本已暂停维护，所有新功能和更新将在 Flutter 版本中进行。推荐使用 `oasis_flutter` 获取最新功能和更好的体验。
-
-
-## 项目目标
-
-本项目旨在为<details><summary>~~i████798~~</summary>iLife798</details>用户提供一个无广告的控制界面，解决原厂应用广告过多的问题。
-
-### 主要功能
-- 设备控制和管理
-- 去除原厂应用中的广告内容
-- 提供清洁、简洁的用户界面
-
-## 快速开始
-
-### Flutter 应用 (oasis_flutter) - 推荐
-```bash
-cd oasis_flutter
-flutter pub get
-flutter run
-```
-
-#### 构建发布版本
-```bash
-# 构建所有架构的APK（推荐）
-flutter build apk --release --split-per-abi
-
-# 构建特定架构
-flutter build apk --release --target-platform android-arm64
-```
-
-### Android 应用 (Oasis-Android) - 已暂停维护
-```bash
-cd Oasis-Android
-./gradlew build
-```
-
+- **目标版本**: Android 15 (API 34)
 
 ## 技术栈
 
-### Flutter 应用 (主要开发版本)
-- **框架**: Flutter 3.27+
-- **语言**: Dart
-- **最低 SDK**: Android 24 (Android 7.0)
-- **目标 SDK**: Android 34 (Android 15)
+### Flutter SDK
+- Flutter 3.x
+- Dart 3.x
+
+### 主要依赖
 - **状态管理**: Provider
-- **UI**: Material Design 3
-- **主要依赖**:
-  - go_router (路由导航)
-  - http (网络请求)
-  - shared_preferences (本地存储)
-  - mobile_scanner (二维码扫描)
-  - camera (相机功能)
-  - flutter_markdown (Markdown渲染)
-  - permission_handler (权限管理)
+- **路由导航**: GoRouter
+- **本地存储**: SharedPreferences, SQLite
+- **网络请求**: Dio, HTTP
+- **相机功能**: Camera, ImagePicker
+- **设备信息**: DeviceInfoPlus
+- **权限管理**: PermissionHandler
+- **字体**: GoogleFonts
+- **动画**: Animations
 
-### Android 应用 (已暂停维护)
-- **语言**: Kotlin
-- **最低 SDK**: 24 (Android 7.0)
-- **目标 SDK**: 36 (Android 16)
-- **依赖注入**: Hilt
-- **UI**: ViewBinding + Material Design
+## 开发指南
 
+### 环境要求
+- Flutter SDK 3.9.2 或更高版本
+- Dart SDK 3.9.2 或更高版本
+- Android SDK (API Level 24-34)
 
+### 安装依赖
+```bash
+flutter pub get
+```
 
-## 贡献指南
+### 运行应用
+```bash
+# 开发模式
+flutter run
 
-欢迎提交 Issue 和 Pull Request 来改进项目。
+# 发布模式
+flutter run --release
+```
 
-### 开发环境要求
-- **Flutter**: Flutter SDK 3.27 或更高版本
-- **Android Studio**: Arctic Fox 或更高版本（推荐安装 Flutter 和 Dart 插件）
-- **VS Code**: 可选，需安装 Flutter 和 Dart 扩展
+### 构建 APK
+```bash
+# 构建 Release APK
+flutter build apk --release
 
-## 免责声明
+# 构建分平台 APK
+flutter build apk --split-per-abi
+```
 
-本项目仅供学习和研究使用，不用于商业目的。所有后果由使用者承担，与项目作者无关。
+### 构建 App Bundle (Google Play)
+```bash
+flutter build appbundle --release
+```
 
-## 第三方许可证
+## 项目结构
 
-本项目使用了多个开源库，详细的第三方许可证信息请参见：
-- [第三方许可证列表](THIRD_PARTY_LICENSES.md)
-- [许可证文件目录](LICENSES/)
+```
+lib/
+├── main.dart                 # 应用入口
+├── theme/                    # 主题配置
+│   └── theme_provider.dart   # 主题状态管理
+└── screens/                  # 页面目录
+    └── home_screen.dart      # 主页面
+```
 
-主要使用的开源库包括：
+## 主题配置
 
-### Flutter 版本
-- **Flutter SDK** - BSD License
-- **Material Design Components** - Apache License 2.0
-- **go_router** - BSD License
-- **provider** - MIT License
-- **http** - BSD License
-- **其他库** - 详见 pubspec.yaml
+应用支持三种主题模式：
+- **浅色模式**: 使用浅色主题
+- **深色模式**: 使用深色主题
+- **系统**: 跟随系统设置
 
-### Android (Kotlin) 版本
-- **AndroidX 系列库** - Apache License 2.0
-- **Material Design Components** - Apache License 2.0
-- **Retrofit & OkHttp** - Apache License 2.0
-- **Glide** - BSD License
-- **Dagger Hilt** - Apache License 2.0
-- **其他库** - 详见第三方许可证文件
+主题颜色基于绿色 (`#4CAF50`)，象征生命和水源。
+
+## 莫奈取色说明
+
+在支持 Material You 的设备上（Android 12+），应用可以自动从系统壁纸提取主题色，实现更好的视觉一致性。用户可以在设置中选择是否启用此功能。
+
+## 迁移说明
+
+本项目从原 Kotlin (Android) 项目迁移到 Flutter，主要改进包括：
+- 统一的跨平台代码库
+- 更现代的 UI 设计（Material 3）
+- 更好的性能和流畅度
+- 更简洁的代码结构
+
+## 许可证
+
+请参考项目根目录的 LICENSE 文件。
 
 ## 联系方式
 
-如有问题或建议，请通过 GitHub Issues 联系我们。
+如有问题或建议，请通过 GitHub Issues 联系。
 
----
-
-感谢原项目 [anti-ad-ilife-798](https://github.com/KynixInHK/anti-ad-ilife-798) 提供的灵感和技术支持；
-积分任务、每日签到与积分提交签名算法的实现参考了 [life-798 (WaterWidget)](https://github.com/nocookies111/life-798)（均为 MIT 许可证）。
-应用内可在「设置 → 关于应用 → 开源许可」查看完整的第三方库与参考项目清单。
-
-**注意**: 请确保在使用本项目前了解相关法律法规，并承担相应责任。本应用承诺不会远程传输您的个人数据，也不会将用户数据分享给任何第三方。均使用原应用的API。

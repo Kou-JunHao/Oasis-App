@@ -1,64 +1,48 @@
-# IDE配置文件
-.idea/
-.vscode/
-*.iml
-
-# 操作系统生成的文件
-.DS_Store
-Thumbs.db
-ehthumbs.db
-Desktop.ini
-
-# 临时文件
-*.tmp
-*.temp
+# Miscellaneous
+*.class
 *.log
-*.bak
-
-# 编辑器备份文件
-*~
+*.pyc
 *.swp
-*.swo
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
 
-# 压缩文件
-*.zip
-*.rar
-*.7z
-*.tar.gz
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
 
-# Android项目文件
-*.apk
-*.aab
-*.dex
-*.jks
-*.keystore
-**/key.properties
-build/
-.gradle/
-local.properties
-captures/
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
 
-# Node.js项目文件
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.next/
-.turbo/
-*.tsbuildinfo
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
 
-# 环境变量文件
-.env*
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# Symbolication related
+app.*.symbols
 
-# 其他不需要版本控制的文件
-bug.md
+# Obfuscation related
+app.*.map.json
 
-# 本地截图/临时产物（含真机信息，不入库）
-.dsh/
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
 
-# 逆向分析工作区（APK 解包、抓包日志、含账号信息的中间产物，不入库）
-_re/
+# 积分签名盐值（本地配置，不入库）
+lib/config/score_secrets.dart
