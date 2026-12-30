@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
 import uno.skkk.oasis.data.OasisWaterEstimate
+import uno.skkk.oasis.data.OasisClientVersion
 
 /**
  * 原生小部件 / 快捷设置磁贴 / 接水监测服务读取 Compose 侧状态。
@@ -124,7 +125,7 @@ object WidgetPrefs {
     /** 伪装客户端版本号；未配置时使用与当前 Compose 版 API 一致的 3.1.11。 */
     fun clientVersion(context: Context): String {
         val cached = prefs(context).getString(KEY_CLIENT_VERSION, null)?.trim().orEmpty()
-        return if (cached.isEmpty()) DEFAULT_CLIENT_VERSION else cached
+        return if (OasisClientVersion.isValidVersion(cached)) cached else DEFAULT_CLIENT_VERSION
     }
 
     /** 预估水量是否开启显示，默认开启。 */

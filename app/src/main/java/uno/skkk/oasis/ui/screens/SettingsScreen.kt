@@ -11,12 +11,14 @@ import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Logout
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
@@ -41,6 +44,7 @@ import io.github.xiaotong6666.uihelper.mode.UiMode
 import uno.skkk.oasis.BuildConfig
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.data.OasisMirrorStore
+import uno.skkk.oasis.data.OasisClientVersion
 import uno.skkk.oasis.ui.theme.OasisAppearance
 import uno.skkk.oasis.ui.theme.OasisMiuixStyle
 import uno.skkk.oasis.ui.theme.availableOasisStyles
@@ -80,6 +84,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     var selectedMirrorName by remember { mutableStateOf(OasisMirrorStore.selectedMirror(context).name) }
     var showMirrorDialog by remember { mutableStateOf(false) }
+    var currentClientVersion by remember { mutableStateOf(OasisClientVersion.current()) }
+    var showVersionDialog by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     AdaptiveScrollColumn(
         contentPadding = contentPadding,
@@ -251,6 +258,16 @@ fun SettingsScreen(
                         onClick = onOpenHelp,
                     )
                 }
+                item(key = "support_author") {
+                    NativeSettingsNavigationItem(
+                        title = "支持作者",
+                        description = "Buy Me a Coffee",
+                        icon = Icons.Rounded.Favorite,
+                        onClick = {
+                            runCatching { uriHandler.openUri("https://buymeacoffee.com/skkk") }
+                        },
+                    )
+                }
                 item(key = "privacy") {
                     NativeSettingsNavigationItem(
                         title = "隐私协议",
@@ -314,6 +331,23 @@ fun SettingsScreen(
                 }
             }
         }
+
+        SettingsSection(title = "客户端") {
+            NativeSettingsSegmentedGroup {
+                item(key = "spoof_version") {
+                    NativeSettingsNavigationItem(
+                        title = "伪装版本号",
+                        description = if (currentClientVersion == OasisClientVersion.BASELINE) {
+                            "默认 ${OasisClientVersion.BASELINE}"
+                        } else {
+                            "当前 $currentClientVersion"
+                        },
+                        icon = Icons.Rounded.Tag,
+                        onClick = { showVersionDialog = true },
+                    )
+                }
+            }
+        }
     }
 
     if (showMirrorDialog) {
@@ -321,6 +355,16 @@ fun SettingsScreen(
             onDismiss = {
                 showMirrorDialog = false
                 selectedMirrorName = OasisMirrorStore.selectedMirror(context).name
+            },
+        )
+    }
+    if (showVersionDialog) {
+        ClientVersionDialog(
+            currentVersion = currentClientVersion,
+            onDismiss = { showVersionDialog = false },
+            onSaved = { saved ->
+                currentClientVersion = saved
+                showVersionDialog = false
             },
         )
     }

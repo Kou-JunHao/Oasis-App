@@ -59,7 +59,10 @@ private fun JsonObject?.bool(key: String, def: Boolean = false): Boolean {
     return runCatching { e.asBoolean }.getOrDefault(def)
 }
 
-class OasisApi(private val tokenProvider: () -> String?) {
+class OasisApi(
+    private val clientVersionProvider: () -> String = { OasisClientVersion.current() },
+    private val tokenProvider: () -> String?,
+) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
@@ -81,8 +84,8 @@ class OasisApi(private val tokenProvider: () -> String?) {
         val builder = Request.Builder()
             .url(url)
             .header("ApplicationType", "1,1")
-            .header("VersionCode", "3.1.11")
-            .header("User-Agent", "Android_ilife798_3.1.11")
+            .header("VersionCode", clientVersionProvider())
+            .header("User-Agent", "Android_ilife798_${clientVersionProvider()}")
             .header("Connection", "Keep-Alive")
             .header("Accept", "*/*")
         if (auth) {
