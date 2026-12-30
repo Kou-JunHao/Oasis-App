@@ -34,6 +34,8 @@ import uno.skkk.oasis.data.OasisUser
 import uno.skkk.oasis.data.OasisUpdateChecker
 import uno.skkk.oasis.data.OasisMirrorStore
 import uno.skkk.oasis.data.OasisOrderPolicy
+import uno.skkk.oasis.data.OasisMissionPolicy
+import uno.skkk.oasis.data.OasisMissionAction
 import uno.skkk.oasis.data.OasisWallet
 import uno.skkk.oasis.data.ScoreMission
 import java.time.LocalDate
@@ -546,6 +548,19 @@ class OasisViewModel(application: Application) : AndroidViewModel(application) {
         val uid = current.user?.id.orEmpty()
         if (uid.isBlank()) {
             _state.update { it.copy(scoreMessage = "无法获取账号 UID") }
+            return
+        }
+        val availability = OasisMissionPolicy.availability(
+            mission = mission,
+            progress = score.missionProgress(mission),
+            total = score.missionTotal(mission),
+        )
+        if (availability.action == OasisMissionAction.OpenWeb) {
+            _state.update { it.copy(scoreMessage = "请在任务页面内完成官方任务") }
+            return
+        }
+        if (!availability.supported) {
+            _state.update { it.copy(scoreMessage = availability.reason) }
             return
         }
         if (score.remaining(mission) <= 0) {

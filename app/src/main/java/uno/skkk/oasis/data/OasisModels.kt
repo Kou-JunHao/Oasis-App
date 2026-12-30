@@ -60,6 +60,17 @@ data class ScoreMission(
     val name: String,
     val score: Int,
     val limit: Int,
+    val id: String = "",
+    val desc: String = "",
+    val url: String = "",
+    val type: Int = 0,
+    val atype: Int = 0,
+    val mtype: Int = 0,
+    val apply: List<Int> = emptyList(),
+    val stype: List<Int> = emptyList(),
+    val range: List<Int> = emptyList(),
+    val imgs: List<String> = emptyList(),
+    val validTime: Int = 0,
 )
 
 data class OasisScore(
@@ -74,10 +85,24 @@ data class OasisScore(
 ) {
     val moneyText: String get() = "≈¥${String.format("%.2f", validScore / 1000.0)}"
 
-    fun remaining(mission: ScoreMission): Int {
-        val limit = limits[mission.refId] ?: mission.limit
-        return limit.coerceAtLeast(0)
+    /**
+     * 与官方 o0.b(refId, mission.limit) 一致：
+     * - limits 中无该 refId 时进度为 0；
+     * - limit == -1 时回退到任务自身 limit；
+     * - 其余情况使用服务端 limits 值。
+     */
+    fun missionProgress(mission: ScoreMission): Int {
+        if (!limits.containsKey(mission.refId)) return 0
+        val value = limits[mission.refId] ?: 0
+        return if (value == -1) mission.limit else value
     }
+
+    fun missionTotal(mission: ScoreMission): Int = kotlin.math.abs(mission.limit)
+
+    fun missionProgressText(mission: ScoreMission): String =
+        "${missionProgress(mission)}/${missionTotal(mission)}"
+
+    fun remaining(mission: ScoreMission): Int = missionProgress(mission).coerceAtLeast(0)
 }
 
 data class ScoreSignInRule(

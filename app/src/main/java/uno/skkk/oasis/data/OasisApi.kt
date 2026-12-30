@@ -59,6 +59,24 @@ private fun JsonObject?.bool(key: String, def: Boolean = false): Boolean {
     return runCatching { e.asBoolean }.getOrDefault(def)
 }
 
+private fun JsonArray?.intList(): List<Int> = this?.mapNotNull { e ->
+    if (e != null && e.isJsonPrimitive) {
+        runCatching { e.asInt }.getOrElse {
+            runCatching { e.asString.trim().toInt() }.getOrNull()
+        }
+    } else {
+        null
+    }
+}.orEmpty()
+
+private fun JsonArray?.strList(): List<String> = this?.mapNotNull { e ->
+    if (e != null && e.isJsonPrimitive) {
+        runCatching { e.asString }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+    } else {
+        null
+    }
+}.orEmpty()
+
 class OasisApi(
     private val clientVersionProvider: () -> String = { OasisClientVersion.current() },
     private val tokenProvider: () -> String?,
@@ -258,6 +276,17 @@ class OasisApi(
                 name = o.str("name").ifBlank { o.str("title") }.ifBlank { "任务" },
                 score = o.int("score", 0),
                 limit = o.int("limit", 0),
+                id = o.str("id").trim(),
+                desc = o.str("desc").trim(),
+                url = o.str("url").trim(),
+                type = o.int("type", 0),
+                atype = o.int("atype", 0),
+                mtype = o.int("mtype", 0),
+                apply = o.arr("apply").intList(),
+                stype = o.arr("stype").intList(),
+                range = o.arr("range").intList(),
+                imgs = o.arr("imgs").strList(),
+                validTime = o.int("validTime", 0),
             )
         }.orEmpty()
         val limits = mutableMapOf<String, Int>()
