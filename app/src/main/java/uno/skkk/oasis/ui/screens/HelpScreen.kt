@@ -68,7 +68,7 @@ fun HelpScreen(
             OasisActionRow(
                 icon = Icons.Rounded.SupportAgent,
                 title = "在线客服",
-        subtitle = if (supportLoading) "正在连接…" else "在线客服",
+                subtitle = if (supportLoading) "正在连接…" else "在线客服",
                 iconTint = adaptivePrimaryColor(),
                 onClick = {
                     if (supportLoading) return@OasisActionRow

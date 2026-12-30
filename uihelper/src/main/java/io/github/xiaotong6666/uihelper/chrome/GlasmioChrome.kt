@@ -429,6 +429,9 @@ private fun NavigationShellItem.symbol(selected: Boolean): SfSymbol {
     val name = icon.name.lowercase()
     return when {
         "home" in name -> if (selected) SfSymbol.HouseFilled else SfSymbol.House
+        "devices" in name -> if (selected) SfSymbol.SquareStackFilled else SfSymbol.SquareStack
+        "wallet" in name -> SfSymbol.Layers
+        "receipt" in name || "order" in name -> if (selected) SfSymbol.ClockFilled else SfSymbol.Clock
         "settings" in name -> SfSymbol.Gearshape
         "search" in name -> SfSymbol.Search
         "star" in name -> if (selected) SfSymbol.StarFilled else SfSymbol.Star

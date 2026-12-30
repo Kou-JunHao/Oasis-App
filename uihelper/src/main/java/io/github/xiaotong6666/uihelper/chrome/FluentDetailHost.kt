@@ -95,6 +95,7 @@ internal fun DetailPageHostFluent(
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
     contentWindowInsets: WindowInsets? = null,
+    enableBlurBackdrop: Boolean = true,
     content: @Composable (PaddingValues, Modifier) -> Unit,
 ) {
     FluentContent {
@@ -122,7 +123,7 @@ internal fun DetailPageHostFluent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .behindMaterial(),
+                    .then(if (enableBlurBackdrop) Modifier.behindMaterial() else Modifier),
             ) {
                 content(contentPadding, Modifier)
             }
@@ -131,7 +132,13 @@ internal fun DetailPageHostFluent(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .materialOverlay(MaterialDefaults.thinAcrylic())
+                    .then(
+                        if (enableBlurBackdrop) {
+                            Modifier.materialOverlay(MaterialDefaults.thinAcrylic())
+                        } else {
+                            Modifier
+                        },
+                    )
                     .background(colors.background.layerOnAcrylic.default)
                     .windowInsetsPadding(safeTop),
             ) {
@@ -231,7 +238,7 @@ private fun FluentDetailBackButton(onClick: () -> Unit) {
         SubtleButton(
             onClick = onClick,
             iconOnly = true,
-            modifier = Modifier.size(44.dp, 40.dp).padding(vertical = 2.dp).padding(start = 4.dp),
+            modifier = Modifier.size(40.dp),
         ) {
             Icon(
                 imageVector = FluentIcons.Regular.ArrowLeft,

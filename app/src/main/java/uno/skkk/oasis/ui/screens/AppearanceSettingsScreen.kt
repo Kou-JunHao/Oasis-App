@@ -12,11 +12,13 @@ import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsDropdownItem
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsSegmentedGroup
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsToggleItem
 import io.github.xiaotong6666.uihelper.adaptive.SettingsSection
 import io.github.xiaotong6666.uihelper.mode.UiMode
+import io.github.xiaotong6666.uihelper.mode.LocalUiMode
 import uno.skkk.oasis.ui.theme.OasisAppearance
 import uno.skkk.oasis.ui.theme.OasisMiuixStyle
 import uno.skkk.oasis.ui.theme.OasisPaletteStyleLabels
@@ -54,7 +56,11 @@ fun AppearanceSettingsScreen(
     val effectiveSpec = effectiveOasisColorSpec(appearance.paletteStyle, appearance.colorSpec)
     val specSelectedIndex = specChoices.indexOf(effectiveSpec).coerceAtLeast(0)
 
-    ComplianceScreen(title = "外观与主题", onBack = onBack) {
+    ComplianceScreen(
+        title = "外观与主题",
+        onBack = onBack,
+        horizontalPadding = if (LocalUiMode.current == UiMode.Glasmio) 16.dp else 0.dp,
+    ) {
         if (appearance.style == UiMode.Material) {
             val systemDark = isSystemInDarkTheme()
             val isDark = when (appearance.darkMode) {

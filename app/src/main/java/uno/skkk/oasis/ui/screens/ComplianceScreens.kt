@@ -7,57 +7,37 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveButton
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveCardSurface
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveFilledIconButton
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveHorizontalDivider
-import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveDetailSectionTitle
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveInsetTextPanel
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveScrollColumn
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveTextRowsCard
+import io.github.xiaotong6666.uihelper.adaptive.DetailTextRow
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveBodyStyle
-import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
-import io.github.xiaotong6666.uihelper.adaptive.adaptiveHeadlineStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
-import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveTitleStyle
+import io.github.xiaotong6666.uihelper.chrome.DetailPageHost
 import io.github.xiaotong6666.uihelper.mode.LocalUiMode
 import io.github.xiaotong6666.uihelper.mode.UiMode
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.MiuixPopupHost
@@ -116,21 +96,16 @@ fun DisclaimerGate(onAccept: () -> Unit) {
 
 @Composable
 fun DisclaimerBody() {
-    val lines = listOf(
+    val text = listOf(
         "1. 本应用为非官方客户端，与官方无任何关联。",
         "2. 仅供学习与研究使用，使用产生的后果由用户自行承担。",
         "3. 登录态与偏好仅保存在本机，不会上传至第三方。",
         "4. 请妥善保管账号信息，不要与他人分享。",
         "5. 继续使用即表示您已阅读并同意以上条款。",
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        lines.forEach { line ->
-            AdaptiveText(
-                text = line,
-                style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                color = adaptiveOnSurfaceColor(),
-            )
-        }
+    ).joinToString("\n\n")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AdaptiveDetailSectionTitle("使用条款")
+        AdaptiveInsetTextPanel(text = text)
     }
 }
 
@@ -147,34 +122,13 @@ fun LicensesBody() {
         "OkHttp / Gson" to "Apache-2.0",
         "Kotlin / Coroutines" to "Apache-2.0",
     )
-    AdaptiveCardSurface(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        libraries.forEachIndexed { index, (name, license) ->
-            if (index > 0) AdaptiveHorizontalDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AdaptiveText(
-                    text = name,
-                    modifier = Modifier.weight(1f),
-                    style = adaptiveBodyStyle(MaterialTheme.typography.bodyMedium),
-                    color = adaptiveOnSurfaceColor(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                AdaptiveText(
-                    text = license,
-                    style = adaptiveFootnoteStyle(MaterialTheme.typography.labelSmall),
-                    color = adaptiveSecondaryTextColor(),
-                    maxLines = 1,
-                )
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AdaptiveDetailSectionTitle("第三方组件")
+        AdaptiveTextRowsCard(
+            rows = libraries.map { (name, license) ->
+                DetailTextRow(title = name, summary = license)
+            },
+        )
     }
 }
 
@@ -182,99 +136,25 @@ fun LicensesBody() {
 fun ComplianceScreen(
     title: String,
     onBack: () -> Unit,
+    horizontalPadding: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    if (LocalUiMode.current == UiMode.Material) {
-        val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-        val pageBackground = OasisThemeTokens.palette.groupedBackground
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = pageBackground,
-            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-            topBar = {
-                LargeFlexibleTopAppBar(
-                    title = { Text(text = title) },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            colors = IconButtonDefaults.iconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "返回",
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = pageBackground,
-                        scrolledContainerColor = pageBackground,
-                    ),
-                    scrollBehavior = scrollBehavior,
-                    windowInsets = WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                    ),
-                )
-            },
-        ) { paddingValues ->
+    val page: @Composable () -> Unit = {
+        DetailPageHost(
+            title = title,
+            onBack = onBack,
+        ) { paddingValues, scrollModifier ->
+            val effectiveHorizontalPadding = horizontalPadding ?: when (LocalUiMode.current) {
+                UiMode.Material -> 0.dp
+                UiMode.Miuix, UiMode.Fluent, UiMode.Glasmio -> 16.dp
+            }
             AdaptiveScrollColumn(
                 contentPadding = paddingValues,
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .navigationBarsPadding(),
-                horizontalPadding = 0.dp,
-                verticalPadding = 8.dp,
-                verticalSpacing = 12.dp,
-                content = content,
-            )
-        }
-        return
-    }
-    val classicContent: @Composable () -> Unit = {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(OasisThemeTokens.palette.groupedBackground)
-                .statusBarsPadding(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AdaptiveFilledIconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    AdaptiveIcon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "返回",
-                        modifier = Modifier.size(20.dp),
-                        tint = adaptiveOnSurfaceColor(),
-                    )
-                }
-                AdaptiveText(
-                    text = title,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp),
-                    style = adaptiveTitleStyle(MaterialTheme.typography.titleLarge),
-                    color = adaptiveOnSurfaceColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            AdaptiveScrollColumn(
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navigationBarsPadding(),
+                    .then(scrollModifier),
+                horizontalPadding = effectiveHorizontalPadding,
                 verticalPadding = 8.dp,
                 verticalSpacing = 12.dp,
                 content = content,
@@ -285,10 +165,10 @@ fun ComplianceScreen(
         // Miuix 的 OverlayDropdownPreference / 弹层依赖 MiuixPopupHost，主外壳只覆盖主页面；
         // 二级页需要自己挂载，否则下拉菜单点击无反应。
         Box(modifier = Modifier.fillMaxSize()) {
-            classicContent()
+            page()
             MiuixPopupHost()
         }
     } else {
-        classicContent()
+        page()
     }
 }

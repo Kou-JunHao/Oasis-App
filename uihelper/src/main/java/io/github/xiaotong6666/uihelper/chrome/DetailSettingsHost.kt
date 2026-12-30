@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -46,9 +48,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.icons.SfIcon
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import io.github.xiaotong6666.uihelper.R
+import io.github.xiaotong6666.uihelper.adaptive.AdaptiveIcon
 import io.github.xiaotong6666.uihelper.adaptive.UiContentSpacing
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveVerticalScrollFeedback
+import io.github.xiaotong6666.uihelper.glasmio.GlasmioContent
 import io.github.xiaotong6666.uihelper.material.materialAccentIconButtonColors
 import io.github.xiaotong6666.uihelper.material.materialChromeIconButtonColors
 import io.github.xiaotong6666.uihelper.material.scaffold.ExpressiveScaffold
@@ -101,6 +110,7 @@ fun DetailPageHost(
     floatingActionButton: @Composable () -> Unit = {},
     floatingActionButtonPosition: FabPosition = FabPosition.End,
     contentWindowInsets: WindowInsets? = null,
+    enableBlurBackdrop: Boolean = true,
     content: @Composable (PaddingValues, Modifier) -> Unit,
 ) {
     when (LocalUiMode.current) {
@@ -111,6 +121,7 @@ fun DetailPageHost(
             actions = actions,
             overflowGroups = overflowGroups,
             contentWindowInsets = contentWindowInsets,
+            enableBlurBackdrop = enableBlurBackdrop,
             content = content,
         )
 
@@ -124,10 +135,19 @@ fun DetailPageHost(
             floatingActionButton = floatingActionButton,
             floatingActionButtonPosition = floatingActionButtonPosition,
             contentWindowInsets = contentWindowInsets,
+            enableBlurBackdrop = enableBlurBackdrop,
             content = content,
         )
 
-        UiMode.Material, UiMode.Glasmio -> DetailPageHostMaterial(
+        UiMode.Glasmio -> DetailPageHostGlasmio(
+            title = title,
+            subtitle = subtitle,
+            onBack = onBack,
+            actions = actions,
+            content = content,
+        )
+
+        UiMode.Material -> DetailPageHostMaterial(
             title = title,
             subtitle = subtitle,
             onBack = onBack,
@@ -139,6 +159,64 @@ fun DetailPageHost(
             contentWindowInsets = contentWindowInsets,
             content = content,
         )
+    }
+}
+
+@Composable
+private fun DetailPageHostGlasmio(
+    title: String,
+    subtitle: String?,
+    onBack: (() -> Unit)?,
+    actions: List<DetailToolbarAction>,
+    content: @Composable (PaddingValues, Modifier) -> Unit,
+) {
+    GlasmioContent {
+        GlasmioPageScaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                GlasmioPageTopBar(
+                    title = title,
+                    navigation = onBack?.let { back ->
+                        {
+                            GlasmioIconButton(
+                                onClick = back,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                SfIcon(
+                                    "chevron.left",
+                                    stringResource(R.string.uihelper_navigate_back),
+                                    size = 20.dp,
+                                    tint = LocalGlassColors.current.content,
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        actions.forEach { action ->
+                            GlasmioIconButton(
+                                onClick = action.onClick,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                AdaptiveIcon(
+                                    imageVector = action.icon,
+                                    contentDescription = action.contentDescription,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = LocalGlassColors.current.content,
+                                )
+                            }
+                        }
+                    },
+                )
+            },
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(LocalGlassColors.current.groupedBackground),
+            ) {
+                content(paddingValues, Modifier)
+            }
+        }
     }
 }
 
@@ -228,7 +306,10 @@ private fun DetailPageHostMaterial(
                             onClick = onBack,
                             colors = materialChromeIconButtonColors(),
                         ) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null)
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = stringResource(R.string.uihelper_navigate_back),
+                                )
                         }
                     }
                 },
@@ -294,10 +375,11 @@ private fun DetailPageHostMiuix(
     actions: List<DetailToolbarAction>,
     overflowGroups: List<PopupMenuGroup>,
     contentWindowInsets: WindowInsets?,
+    enableBlurBackdrop: Boolean,
     content: @Composable (PaddingValues, Modifier) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val blurBackdrop = rememberMiuixBlurBackdrop()
+    val blurBackdrop = if (enableBlurBackdrop) rememberMiuixBlurBackdrop() else null
     val blurActive = blurBackdrop != null
     val topBar: @Composable () -> Unit = {
         MiuixBlurredChrome(backdrop = blurBackdrop) {
@@ -311,7 +393,7 @@ private fun DetailPageHostMiuix(
                         MiuixIconButton(onClick = onBack) {
                             Icon(
                                 imageVector = resolveMiuixIcon(Icons.AutoMirrored.Outlined.ArrowBack),
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.uihelper_navigate_back),
                                 tint = MiuixTheme.colorScheme.onSurface,
                             )
                         }

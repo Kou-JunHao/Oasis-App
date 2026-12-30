@@ -64,7 +64,9 @@ import uno.skkk.oasis.ui.screens.ScannerScreen
 import uno.skkk.oasis.ui.screens.RechargeScreen
 import uno.skkk.oasis.ui.screens.HelpScreen
 import uno.skkk.oasis.ui.screens.GitHubMirrorScreen
+import uno.skkk.oasis.ui.screens.LegalWebScreen
 import uno.skkk.oasis.ui.screens.MissionDetailScreen
+import uno.skkk.oasis.ui.screens.OasisLegalPage
 import uno.skkk.oasis.ui.screens.OrderDetailScreen
 import uno.skkk.oasis.ui.screens.ScoreExchangeScreen
 import uno.skkk.oasis.ui.screens.WalletDetailScreen
@@ -120,6 +122,7 @@ fun OasisApp() {
     var showWaterCards by remember { mutableStateOf(false) }
     var webTaskMission by remember { mutableStateOf<ScoreMission?>(null) }
     var showHelp by remember { mutableStateOf(false) }
+    var legalWebPage by remember { mutableStateOf<OasisLegalPage?>(null) }
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     var disclaimerAccepted by remember { mutableStateOf(prefs.getBoolean("disclaimer_accepted", false)) }
     LaunchedEffect(state.tokenPresent) {
@@ -140,6 +143,7 @@ fun OasisApp() {
             showWaterCards = false
             webTaskMission = null
             showHelp = false
+            legalWebPage = null
         }
     }
     LaunchedEffect(state.orderCancelMessage) {
@@ -235,11 +239,20 @@ fun OasisApp() {
                     )
                     return@Box
                 }
+                val openLegalPage = legalWebPage
+                if (openLegalPage != null) {
+                    LegalWebScreen(
+                        page = openLegalPage,
+                        onBack = { legalWebPage = null },
+                    )
+                    return@Box
+                }
                 val currentCompliancePage = compliancePage
                 if (currentCompliancePage != null) {
                     ComplianceScreen(
                         title = if (currentCompliancePage == "licenses") "开源许可" else "免责声明",
                         onBack = { compliancePage = null },
+                        horizontalPadding = 16.dp,
                     ) {
                         if (currentCompliancePage == "licenses") LicensesBody() else DisclaimerBody()
                     }
@@ -409,24 +422,21 @@ fun OasisApp() {
                         SupportAboutScreen(
                             onBack = { settingsPage = null },
                             onOpenHelp = {
-                                settingsPage = null
                                 showHelp = true
                             },
                             onOpenSupportAuthor = {
                                 runCatching { uriHandler.openUri("https://buymeacoffee.com/skkk") }
                             },
                             onOpenPrivacy = {
-                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/clause")
+                                legalWebPage = OasisLegalPage.Privacy
                             },
                             onOpenAgreement = {
-                                uriHandler.openUri("https://cloud.hnkzy.com/h5/#/pages/app/agreement")
+                                legalWebPage = OasisLegalPage.Agreement
                             },
                             onOpenLicenses = {
-                                settingsPage = null
                                 compliancePage = "licenses"
                             },
                             onOpenDisclaimer = {
-                                settingsPage = null
                                 compliancePage = "disclaimer"
                             },
                         )
@@ -481,6 +491,8 @@ fun OasisApp() {
                         NavigationShellItem(
                             title = "设备",
                             icon = Icons.Rounded.Devices,
+                            glasmioSymbol = "square.stack",
+                            glasmioSelectedSymbol = "square.stack.fill",
                             topBarTitle = "设备",
                             trailingContent = {
                                 Row(
@@ -526,30 +538,36 @@ fun OasisApp() {
                                 }
                             },
                         ),
-                        NavigationShellItem(
-                            title = "钱包",
-                            icon = Icons.Rounded.AccountBalanceWallet,
-                            topBarTitle = "钱包",
+                    NavigationShellItem(
+                        title = "钱包",
+                        icon = Icons.Rounded.AccountBalanceWallet,
+                        glasmioSymbol = "square.3.layers.3d",
+                        glasmioSelectedSymbol = "square.3.layers.3d",
+                        topBarTitle = "钱包",
                             action = NavigationShellAction(
                                 icon = Icons.Rounded.Refresh,
                                 contentDescription = "刷新",
                                 onClick = { viewModel.refresh() },
                             ),
                         ),
-                        NavigationShellItem(
-                            title = "订单",
-                            icon = Icons.Rounded.ReceiptLong,
-                            topBarTitle = "订单",
+                    NavigationShellItem(
+                        title = "订单",
+                        icon = Icons.Rounded.ReceiptLong,
+                        glasmioSymbol = "clock",
+                        glasmioSelectedSymbol = "clock.fill",
+                        topBarTitle = "订单",
                             action = NavigationShellAction(
                                 icon = Icons.Rounded.Refresh,
                                 contentDescription = "刷新",
                                 onClick = { viewModel.refresh() },
                             ),
                         ),
-                        NavigationShellItem(
-                            title = "设置",
-                            icon = Icons.Rounded.Settings,
-                            topBarTitle = "设置",
+                    NavigationShellItem(
+                        title = "设置",
+                        icon = Icons.Rounded.Settings,
+                        glasmioSymbol = "gearshape",
+                        glasmioSelectedSymbol = "gearshape",
+                        topBarTitle = "设置",
                         ),
                     )
                 }

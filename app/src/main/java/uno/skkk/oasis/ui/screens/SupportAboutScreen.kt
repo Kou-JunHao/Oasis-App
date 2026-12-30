@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import io.github.xiaotong6666.uihelper.adaptive.AdaptiveText
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsItem
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsNavigationItem
@@ -14,6 +15,8 @@ import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsSegmentedGroup
 import io.github.xiaotong6666.uihelper.adaptive.SettingsSection
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveFootnoteStyle
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
+import io.github.xiaotong6666.uihelper.mode.LocalUiMode
+import io.github.xiaotong6666.uihelper.mode.UiMode
 import uno.skkk.oasis.BuildConfig
 
 @Composable
@@ -26,13 +29,17 @@ fun SupportAboutScreen(
     onOpenLicenses: () -> Unit,
     onOpenDisclaimer: () -> Unit,
 ) {
-    ComplianceScreen(title = "支持与关于", onBack = onBack) {
+    ComplianceScreen(
+        title = "支持与关于",
+        onBack = onBack,
+        horizontalPadding = if (LocalUiMode.current == UiMode.Glasmio) 16.dp else 0.dp,
+    ) {
         SettingsSection(title = "支持与帮助") {
             NativeSettingsSegmentedGroup {
                 item(key = "help") {
                     NativeSettingsNavigationItem(
                         title = "帮助与在线客服",
-        description = "帮助与在线客服",
+                        description = "帮助与在线客服",
                         icon = Icons.Rounded.HelpOutline,
                         onClick = onOpenHelp,
                     )

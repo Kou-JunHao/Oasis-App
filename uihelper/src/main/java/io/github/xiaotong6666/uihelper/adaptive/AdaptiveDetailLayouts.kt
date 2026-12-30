@@ -20,14 +20,24 @@ package io.github.xiaotong6666.uihelper.adaptive
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.core.IosTypography
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.preference.GlasmioPreferenceGroupTitle
+import io.github.neoruaa.glasmio.ui.GlasmioGroupedList
 import io.github.neoruaa.glasmio.ui.GlasmioListRow
 import io.github.neoruaa.glasmio.ui.GlasmioListRowText
 import io.github.neoruaa.glasmio.ui.glasmioGroupedListRowBackground
@@ -37,6 +47,7 @@ import io.github.xiaotong6666.uihelper.fluent.FluentHeaderContentCard
 import io.github.xiaotong6666.uihelper.fluent.FluentInsetTextPanel
 import io.github.xiaotong6666.uihelper.fluent.FluentMetricSummaryCard
 import io.github.xiaotong6666.uihelper.fluent.FluentTextRowsCard
+import io.github.xiaotong6666.uihelper.glasmio.GlasmioContent
 import io.github.xiaotong6666.uihelper.material.primitive.MaterialDetailSectionTitle
 import io.github.xiaotong6666.uihelper.material.primitive.MaterialDetailSectionsCard
 import io.github.xiaotong6666.uihelper.material.primitive.MaterialGroupedTextRow
@@ -69,7 +80,15 @@ fun AdaptiveDetailSectionTitle(
     when (LocalUiMode.current) {
         UiMode.Miuix -> MiuixSectionTitle(text, modifier, topPadding, bottomPadding)
         UiMode.Fluent -> FluentDetailSectionTitle(text, modifier, topPadding, bottomPadding)
-        UiMode.Material, UiMode.Glasmio -> MaterialDetailSectionTitle(text, modifier, topPadding, bottomPadding)
+        UiMode.Glasmio -> GlasmioContent {
+            GlasmioPreferenceGroupTitle(
+                text,
+                modifier
+                    .padding(start = 4.dp, top = topPadding, bottom = bottomPadding)
+                    .semantics { heading() },
+            )
+        }
+        UiMode.Material -> MaterialDetailSectionTitle(text, modifier, topPadding, bottomPadding)
     }
 }
 
@@ -88,7 +107,33 @@ fun AdaptiveTextRowsCard(rows: List<DetailTextRow>, modifier: Modifier = Modifie
     when (LocalUiMode.current) {
         UiMode.Miuix -> MiuixTextRowsCard(rows.map { MiuixTextRow(it.title, it.summary) }, modifier)
         UiMode.Fluent -> FluentTextRowsCard(rows, modifier)
-        UiMode.Material, UiMode.Glasmio -> MaterialTextRowsCard(rows, modifier)
+        UiMode.Glasmio -> GlasmioContent {
+            GlasmioGroupedList(modifier = modifier.fillMaxWidth()) {
+                rows.forEachIndexed { index, row ->
+                    GlasmioListRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        titleContent = {
+                            Text(
+                                text = row.title,
+                                style = IosTypography.body,
+                                color = LocalGlassColors.current.content,
+                            )
+                        },
+                        subtitleContent = row.summary?.let { summary ->
+                            @Composable {
+                                Text(
+                                    text = summary,
+                                    style = IosTypography.subheadline,
+                                    color = LocalGlassColors.current.secondaryContent,
+                                )
+                            }
+                        },
+                        showTopSeparator = index > 0,
+                    )
+                }
+            }
+        }
+        UiMode.Material -> MaterialTextRowsCard(rows, modifier)
     }
 }
 
@@ -136,7 +181,23 @@ fun AdaptiveInsetTextPanel(text: String, modifier: Modifier = Modifier, monospac
     when (LocalUiMode.current) {
         UiMode.Miuix -> MiuixInsetTextPanel(text, modifier, monospace)
         UiMode.Fluent -> FluentInsetTextPanel(text, modifier, monospace)
-        UiMode.Material, UiMode.Glasmio -> MaterialInsetTextPanel(text, modifier, monospace)
+        UiMode.Glasmio -> GlasmioContent {
+            GlasmioGroupedList(modifier = modifier.fillMaxWidth()) {
+                SelectionContainer {
+                    Text(
+                        text = text,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        style = IosTypography.body.copy(
+                            fontFamily = if (monospace) FontFamily.Monospace else FontFamily.Default,
+                        ),
+                        color = LocalGlassColors.current.content,
+                    )
+                }
+            }
+        }
+        UiMode.Material -> MaterialInsetTextPanel(text, modifier, monospace)
     }
 }
 
