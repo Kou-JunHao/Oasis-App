@@ -1061,7 +1061,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
             return
         }
         val app = getApplication<Application>()
-        if (!OasisUpdateInstaller.hasInstallPermission(app)) {
+        if (!OasisUpdateInstaller.canStartInstall(app)) {
             val opened = OasisUpdateInstaller.openInstallPermissionSettings(app)
             val message = if (opened) "请允许安装未知应用后重试" else "无法打开安装权限设置"
             _state.update { it.copy(updateDownloadError = message, toastMessage = message) }
@@ -1111,7 +1111,7 @@ private fun loadSnapshot(orderFilterStatus: Int?): SnapshotResult {
 
     private fun installUpdate(file: File, version: String) {
         val app = getApplication<Application>()
-        if (!OasisUpdateInstaller.hasInstallPermission(app)) {
+        if (!OasisUpdateInstaller.canStartInstall(app)) {
             val opened = OasisUpdateInstaller.openInstallPermissionSettings(app)
             val message = if (opened) "请允许安装未知应用后重试" else "无法打开安装权限设置"
             _state.update { it.copy(updateDownloadError = message, toastMessage = message) }

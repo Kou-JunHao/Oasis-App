@@ -1,13 +1,15 @@
 package uno.skkk.oasis.data
 
-import android.app.PendingIntent
+import android.content.ClipData
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.core.content.FileProvider
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import uno.skkk.oasis.BuildConfig
@@ -18,8 +20,8 @@ import java.util.concurrent.TimeUnit
 /**
  * 更新包下载、安装与清理。
  * - 下载到应用私有 cacheDir/updates，不写公共 Download 目录。
- * - 通过 PackageInstaller 会话安装，提交会话后立即删除本地缓存 APK；安装成功/失败时安装结果接收器会清理整个缓存目录。
- * - 使用 PendingIntent 广播获取安装状态（成功/失败/取消），并把结果显示到界面。
+ * - 通过 FileProvider 把缓存 APK 交给系统默认安装器处理，兼容 InstallerX 等替换安装器。
+ * - 安装包保留到下次启动时清理，避免安装器尚未读取时文件已被删除。
  */
 object OasisUpdateInstaller {
     const val ACTION_INSTALL_RESULT = "uno.skkk.oasis.action.INSTALL_RESULT"
@@ -126,6 +128,21 @@ object OasisUpdateInstaller {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
             context.packageManager.canRequestPackageInstalls()
 
+    /** InstallerX 等替换安装器自带提权工作流，不应被系统「未知来源应用」设置挡住。 */
+    fun canStartInstall(context: Context): Boolean {
+        if (hasInstallPermission(context)) return true
+        val probe = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(
+                Uri.parse("content://${context.packageName}.fileprovider/updates/probe.apk"),
+                "application/vnd.android.package-archive",
+            )
+        val packageName = runCatching {
+            context.packageManager.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName
+        }.getOrNull()
+        return packageName != null && !packageName.contains("packageinstaller", ignoreCase = true)
+    }
+
     fun openInstallPermissionSettings(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val intent = Intent(
@@ -139,42 +156,33 @@ object OasisUpdateInstaller {
     }
 
     fun install(context: Context, apkFile: File, version: String) {
-        val installer = context.getSystemService("package_installer") as? PackageInstaller
-            ?: throw OasisApiException("系统安装服务不可用")
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        val sessionId = installer.createSession(params)
-        val session = installer.openSession(sessionId)
-        try {
-            session.openWrite("base.apk", 0L, apkFile.length()).use { output ->
-                FileInputStream(apkFile).use { input -> input.copyTo(output) }
-                session.fsync(output)
+        if (!isApkFile(apkFile)) throw OasisApiException("安装包无效")
+        prefs(context).edit()
+            .putString(KEY_PENDING_VERSION, version)
+            .putLong(KEY_PENDING_AT, System.currentTimeMillis())
+            .remove(KEY_RESULT_SUCCESS)
+            .remove(KEY_RESULT_MESSAGE)
+            .apply()
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            apkFile,
+        )
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .apply {
+                clipData = ClipData.newUri(context.contentResolver, "update", uri)
             }
-            prefs(context).edit()
-                .putString(KEY_PENDING_VERSION, version)
-                .putLong(KEY_PENDING_AT, System.currentTimeMillis())
-                .remove(KEY_RESULT_SUCCESS)
-                .remove(KEY_RESULT_MESSAGE)
-                .apply()
-            val resultIntent = Intent(context, OasisInstallResultReceiver::class.java)
-                .setAction(ACTION_INSTALL_RESULT)
-            var flags = PendingIntent.FLAG_UPDATE_CURRENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
-            val pendingIntent = PendingIntent.getBroadcast(context, sessionId, resultIntent, flags)
-            session.commit(pendingIntent.intentSender)
+        try {
+            context.startActivity(intent)
         } catch (error: Throwable) {
-            runCatching { installer.abandonSession(sessionId) }
             throw if (error is OasisApiException) {
                 error
             } else {
-                OasisApiException("无法启动安装：${error.message ?: "未知错误"}")
+                OasisApiException("无法调用安装器：${error.message ?: "未知错误"}")
             }
-        } finally {
-            runCatching { session.close() }
-            // PackageInstaller 已把 APK 复制进自己的安装会话，本地缓存不再需要，提交后立即删除。
-            apkFile.delete()
-            apkFile.parentFile?.listFiles()
-                ?.filter { it.name.endsWith(".part") }
-                ?.forEach { it.delete() }
         }
     }
 
