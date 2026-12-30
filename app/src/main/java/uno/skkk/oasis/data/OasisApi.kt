@@ -515,6 +515,21 @@ class OasisApi(
         }
     }
 
+    /** 调用官方 sys/ticket 获取在线客服票据；autoDestroy=false 与官方 App 默认行为一致。 */
+    fun fetchSupportTicket(autoDestroy: Boolean = false): String {
+        val body = JsonObject().apply { addProperty("autoDestroy", autoDestroy) }
+        val root = postJson("api/v1/sys/ticket", auth = true, body = body)
+        val data = root.get("data") ?: throw OasisApiException("客服票据为空")
+        val ticket = when {
+            data.isJsonNull -> ""
+            data.isJsonPrimitive -> runCatching { data.asString }.getOrDefault("")
+            data.isJsonObject -> data.asJsonObject.str("ticket").ifBlank { data.asJsonObject.str("data") }
+            else -> ""
+        }.trim()
+        if (ticket.isEmpty()) throw OasisApiException("客服票据为空")
+        return ticket
+    }
+
     fun createRechargeOrder(
         endpointId: String,
         ownerId: String,

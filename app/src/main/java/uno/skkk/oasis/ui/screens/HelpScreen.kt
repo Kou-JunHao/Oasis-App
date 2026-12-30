@@ -1,5 +1,6 @@
 package uno.skkk.oasis.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,6 +33,7 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveOnSurfaceColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptivePrimaryColor
 import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uno.skkk.oasis.data.OasisApi
 import uno.skkk.oasis.data.OasisSession
@@ -46,6 +50,9 @@ fun HelpScreen(
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var reloadTick by remember { mutableIntStateOf(0) }
+    var supportLoading by remember { mutableStateOf(false) }
+    var supportError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(reloadTick) {
         loading = true
@@ -57,6 +64,54 @@ fun HelpScreen(
     }
 
     ComplianceScreen(title = "帮助", onBack = onBack) {
+        OasisPanel(modifier = Modifier.fillMaxWidth()) {
+            OasisActionRow(
+                icon = Icons.Rounded.SupportAgent,
+                title = "在线客服",
+                subtitle = if (supportLoading) "正在连接官方客服…" else "由官方智能客服接待，跳转浏览器打开",
+                iconTint = adaptivePrimaryColor(),
+                onClick = {
+                    if (supportLoading) return@OasisActionRow
+                    supportLoading = true
+                    supportError = null
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { api.fetchSupportTicket() }
+                        }
+                        result.onSuccess { ticket ->
+                            supportLoading = false
+                            val user = session.userOrNull()
+                            val uid = user?.phone?.trim().orEmpty()
+                                .ifBlank { user?.id?.trim().orEmpty() }
+                            val url = "https://ai-assistant.ilife798.com/#/chat" +
+                                "?ticket=${Uri.encode(ticket)}&userId=${Uri.encode(uid)}"
+                            runCatching { onOpenUrl(url) }.onFailure {
+                                supportError = "无法打开浏览器，请稍后重试"
+                            }
+                        }.onFailure {
+                            supportLoading = false
+                            supportError = it.message ?: "连接客服失败"
+                        }
+                    }
+                },
+                trailing = {
+                    if (supportLoading) {
+                        AdaptiveCircularProgressIndicator(modifier = Modifier.size(20.dp))
+                    } else {
+                        AdaptiveIcon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = adaptiveSecondaryTextColor(),
+                        )
+                    }
+                },
+            )
+        }
+        val supportErrorText = supportError
+        if (supportErrorText != null) {
+            InfoBanner(message = supportErrorText, onClick = { supportError = null })
+        }
         if (loading) {
             OasisPanel(
                 modifier = Modifier.fillMaxWidth(),
