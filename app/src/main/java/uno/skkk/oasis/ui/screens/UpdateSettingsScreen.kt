@@ -3,7 +3,8 @@ package uno.skkk.oasis.ui.screens
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cloud
-import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -41,7 +42,7 @@ fun UpdateSettingsScreen(
                         description = "",
                         items = OasisUpdateChannel.entries.map { it.label },
                         selectedIndex = updateChannel.ordinal,
-                        icon = Icons.Rounded.Science,
+                        icon = Icons.Rounded.SwapVert,
                         onItemSelected = { index ->
                             OasisUpdateChannel.entries.getOrNull(index)?.let(onUpdateChannelChange)
                         },
@@ -52,7 +53,7 @@ fun UpdateSettingsScreen(
                         checked = autoCheckUpdate,
                         title = "自动检查更新",
                         description = "",
-                        icon = Icons.Rounded.Update,
+                        icon = Icons.Rounded.Sync,
                         onCheckedChange = onAutoCheckUpdateChange,
                     )
                 }

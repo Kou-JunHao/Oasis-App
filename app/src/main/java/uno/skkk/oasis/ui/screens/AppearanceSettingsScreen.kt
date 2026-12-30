@@ -97,7 +97,7 @@ fun AppearanceSettingsScreen(
                             description = "",
                             items = OasisPaletteStyleLabels,
                             selectedIndex = paletteSelectedIndex,
-                            icon = Icons.Rounded.Style,
+                            icon = Icons.Rounded.Palette,
                             onItemSelected = { index ->
                                 OasisPaletteStyles.getOrNull(index)?.let(onPaletteStyleChange)
                             },
@@ -126,7 +126,7 @@ fun AppearanceSettingsScreen(
                             description = "",
                             items = styleLabels,
                             selectedIndex = selectedStyleIndex,
-                            icon = Icons.Rounded.Palette,
+                            icon = Icons.Rounded.Style,
                             onItemSelected = { index -> styles.getOrNull(index)?.let(onStyleChange) },
                         )
                     }
@@ -141,7 +141,7 @@ fun AppearanceSettingsScreen(
                             description = "",
                             items = styleLabels,
                             selectedIndex = selectedStyleIndex,
-                            icon = Icons.Rounded.Palette,
+                            icon = Icons.Rounded.Style,
                             onItemSelected = { index -> styles.getOrNull(index)?.let(onStyleChange) },
                         )
                     }

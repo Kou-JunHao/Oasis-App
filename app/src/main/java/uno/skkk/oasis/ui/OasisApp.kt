@@ -716,6 +716,12 @@ fun OasisApp(
                     onOpenSupport = { settingsPage = "support" },
                     onOpenAbout = { settingsPage = "about" },
                     onOpenSupportAuthor = { settingsPage = "support_author" },
+                    onOpenFeedback = {
+                        runCatching { uriHandler.openUri("https://github.com/Kou-JunHao/Oasis-App/issues/new") }
+                    },
+                    onOpenGitHub = {
+                        runCatching { uriHandler.openUri("https://github.com/Kou-JunHao/Oasis-App") }
+                    },
                 )
                     }
                 }

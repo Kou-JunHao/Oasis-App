@@ -18,8 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -180,7 +180,7 @@ fun RechargeScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             AdaptiveIcon(
-                                imageVector = Icons.Rounded.AccountBalanceWallet,
+                                imageVector = Icons.Rounded.Payments,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                                 tint = if (selected) adaptivePrimaryColor() else adaptiveSecondaryTextColor(),

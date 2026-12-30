@@ -2,13 +2,17 @@ package uno.skkk.oasis.ui.screens
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -45,7 +49,7 @@ fun SupportScreen(
                     NativeSettingsNavigationItem(
                         title = "帮助与在线客服",
                         description = "帮助与在线客服",
-                        icon = Icons.Rounded.HelpOutline,
+                        icon = Icons.AutoMirrored.Rounded.HelpOutline,
                         onClick = onOpenHelp,
                     )
                 }
@@ -57,14 +61,14 @@ fun SupportScreen(
                 item(key = "privacy") {
                     NativeSettingsNavigationItem(
                         title = "隐私协议",
-                        icon = Icons.Rounded.Description,
+                        icon = Icons.Rounded.PrivacyTip,
                         onClick = onOpenPrivacy,
                     )
                 }
                 item(key = "agreement") {
                     NativeSettingsNavigationItem(
                         title = "用户协议",
-                        icon = Icons.Rounded.Description,
+                        icon = Icons.Rounded.Gavel,
                         onClick = onOpenAgreement,
                     )
                 }
@@ -107,7 +111,7 @@ fun AboutScreen(
                 }
                 item(key = "build") {
                     AboutInfoItem(
-                        icon = Icons.Rounded.Tag,
+                        icon = Icons.Rounded.Numbers,
                         label = "构建号",
                         value = BuildConfig.BUILD_TIMESTAMP,
                     )
@@ -138,7 +142,7 @@ fun AboutScreen(
                         headline = "UI 库",
                         leadingContent = {
                             AdaptiveIcon(
-                                imageVector = Icons.Rounded.Info,
+                                imageVector = Icons.Rounded.Widgets,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                                 tint = adaptiveSecondaryTextColor(),
@@ -161,14 +165,14 @@ fun AboutScreen(
                 item(key = "licenses") {
                     NativeSettingsNavigationItem(
                         title = "开源许可",
-                        icon = Icons.Rounded.Info,
+                        icon = Icons.Rounded.Description,
                         onClick = onOpenLicenses,
                     )
                 }
                 item(key = "disclaimer") {
                     NativeSettingsNavigationItem(
                         title = "免责声明",
-                        icon = Icons.Rounded.Info,
+                        icon = Icons.Rounded.WarningAmber,
                         onClick = onOpenDisclaimer,
                     )
                 }

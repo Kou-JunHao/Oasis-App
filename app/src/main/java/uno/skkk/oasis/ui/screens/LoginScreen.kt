@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -84,7 +84,7 @@ fun LoginScreen(
                 modifier = Modifier.size(40.dp),
             ) {
                 AdaptiveIcon(
-                    imageVector = Icons.Rounded.Settings,
+                    imageVector = Icons.Rounded.SystemUpdate,
                     contentDescription = "设置与更新",
                     modifier = Modifier.size(20.dp),
                     tint = adaptiveOnSurfaceColor(),

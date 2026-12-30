@@ -1,5 +1,6 @@
 package uno.skkk.oasis.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -166,7 +168,8 @@ internal fun StatusChip(
 
 @Composable
 internal fun OasisActionRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    iconRes: Int? = null,
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
@@ -187,12 +190,19 @@ internal fun OasisActionRow(
                 .clip(CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            AdaptiveIcon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = iconTint,
-            )
+            when {
+                iconRes != null -> Image(
+                    painter = painterResource(iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+                icon != null -> AdaptiveIcon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = iconTint,
+                )
+            }
         }
         Spacer(Modifier.width(12.dp))
         androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {

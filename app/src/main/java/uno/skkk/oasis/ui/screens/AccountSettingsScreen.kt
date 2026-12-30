@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Stars
@@ -41,6 +40,7 @@ import io.github.xiaotong6666.uihelper.adaptive.adaptiveSecondaryTextColor
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsSegmentedGroup
 import io.github.xiaotong6666.uihelper.adaptive.NativeSettingsToggleItem
 import io.github.xiaotong6666.uihelper.adaptive.SettingsSection
+import uno.skkk.oasis.R
 import uno.skkk.oasis.data.OasisUiState
 import uno.skkk.oasis.ui.theme.OasisThemeTokens
 
@@ -104,7 +104,7 @@ fun AccountSettingsScreen(
         SectionHeading("支付与收款")
         OasisPanel(modifier = Modifier.fillMaxWidth()) {
             OasisActionRow(
-                icon = Icons.Rounded.CheckCircle,
+                iconRes = R.drawable.ic_alipay_logo,
                 title = "免密支付签约",
                 subtitle = "支付宝免密支付签约与解约",
                 onClick = {

@@ -16,11 +16,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Redeem
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Stars
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -141,7 +142,7 @@ fun WalletScreen(
         SectionHeading("常用功能")
         OasisPanel(modifier = Modifier.fillMaxWidth()) {
             OasisActionRow(
-                icon = Icons.Rounded.CheckCircle,
+                icon = Icons.Rounded.EventAvailable,
                 title = "每日签到",
                 subtitle = when {
                     score == null -> if (state.loading) "正在加载…" else "暂不可用"
@@ -172,7 +173,7 @@ fun WalletScreen(
             )
             OasisRowDivider(startInset = 64)
             OasisActionRow(
-                icon = Icons.Rounded.Stars,
+                icon = Icons.Rounded.TaskAlt,
                 title = "任务中心",
                 subtitle = taskSubtitle,
                 iconTint = adaptivePrimaryColor(),

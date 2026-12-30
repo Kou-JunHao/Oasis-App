@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
@@ -41,6 +43,8 @@ fun SettingsScreen(
     onOpenSupport: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenSupportAuthor: () -> Unit,
+    onOpenFeedback: () -> Unit,
+    onOpenGitHub: () -> Unit,
 ) {
     val user = state.user
     val modeLabel = when (appearance.darkMode) {
@@ -137,6 +141,27 @@ fun SettingsScreen(
                         title = "支持作者",
                         icon = Icons.Rounded.Favorite,
                         onClick = onOpenSupportAuthor,
+                    )
+                }
+            }
+        }
+
+        SettingsSection(title = "反馈与项目") {
+            NativeSettingsSegmentedGroup {
+                item(key = "feedback") {
+                    NativeSettingsNavigationItem(
+                        title = "反馈 Bug",
+                        description = "前往 GitHub Issues 提交问题",
+                        icon = Icons.Rounded.BugReport,
+                        onClick = onOpenFeedback,
+                    )
+                }
+                item(key = "github") {
+                    NativeSettingsNavigationItem(
+                        title = "GitHub 项目地址",
+                        description = "Kou-JunHao/Oasis-App",
+                        icon = Icons.Rounded.Code,
+                        onClick = onOpenGitHub,
                     )
                 }
             }

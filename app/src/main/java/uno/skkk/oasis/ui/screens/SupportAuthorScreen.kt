@@ -15,8 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -45,10 +44,11 @@ private enum class SupportQr(
     val title: String,
     val appName: String,
     val imageRes: Int,
+    val logoRes: Int,
     val aspectRatio: Float,
 ) {
-    Alipay("支付宝收款码", "支付宝", R.drawable.alipay_qr, 1260f / 1890f),
-    Wechat("微信收款码", "微信", R.drawable.wechat_qr, 1490f / 2030f),
+    Alipay("支付宝收款码", "支付宝", R.drawable.alipay_qr, R.drawable.ic_alipay_logo, 1260f / 1890f),
+    Wechat("微信收款码", "微信", R.drawable.wechat_qr, R.drawable.ic_wechat_logo, 1490f / 2030f),
 }
 
 @Composable
@@ -93,21 +93,21 @@ fun SupportAuthorScreen(
             }
             OasisRowDivider(startInset = 18)
             OasisActionRow(
-                icon = Icons.Rounded.QrCodeScanner,
+                iconRes = R.drawable.ic_alipay_logo,
                 title = "支付宝",
                 subtitle = "推荐使用支付宝扫码",
                 onClick = { activeQr = SupportQr.Alipay },
             )
             OasisRowDivider(startInset = 64)
             OasisActionRow(
-                icon = Icons.Rounded.QrCodeScanner,
+                iconRes = R.drawable.ic_wechat_logo,
                 title = "微信",
                 subtitle = "推荐使用微信支付",
                 onClick = { activeQr = SupportQr.Wechat },
             )
             OasisRowDivider(startInset = 64)
             OasisActionRow(
-                icon = Icons.Rounded.Favorite,
+                icon = Icons.Rounded.LocalCafe,
                 title = "Buy Me a Coffee",
                 subtitle = "Support via Buymeacoffee",
                 onClick = onOpenCoffee,
@@ -157,11 +157,19 @@ private fun SupportQrDialog(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(20.dp),
         ) {
-            AdaptiveText(
-                text = qr.title,
-                style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
-                color = adaptiveOnSurfaceColor(),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(qr.logoRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                AdaptiveText(
+                    text = qr.title,
+                    style = adaptiveHeadlineStyle(MaterialTheme.typography.titleLarge),
+                    color = adaptiveOnSurfaceColor(),
+                )
+            }
             Spacer(Modifier.height(12.dp))
             Box(
                 modifier = Modifier

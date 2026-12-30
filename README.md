@@ -82,7 +82,7 @@ $env:JAVA_HOME = "<JDK 21 路径>"
 .\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
 ```
 
-debug 安装包按 ABI 生成在 `app/build/outputs/apk/debug/`，release 安装包生成在 `app/build/outputs/apk/release/`。项目共有 51 项单元测试，欢迎通过 Issue 反馈问题或提交 Pull Request。
+debug 安装包按 ABI 生成在 `app/build/outputs/apk/debug/`，release 安装包生成在 `app/build/outputs/apk/release/`。项目共有 53 项单元测试，欢迎通过 Issue 反馈问题或提交 Pull Request。
 
 ## 贡献者
 
